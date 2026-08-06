@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Audience Panel Feedback Survey</title>
+    <!-- FontAwesome for Premium Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Main Stylesheet -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+    <header>
+        <div class="logo">
+            <i class="fa-solid fa-square-poll-vertical"></i>
+            <span>Audience Panel Feedback</span>
+        </div>
+        <div class="nav-tabs">
+            <button class="nav-btn active" onclick="switchView('admin')">
+                <i class="fa-solid fa-sliders"></i> Admin Panel
+            </button>
+            <button class="nav-btn" onclick="switchView('survey')">
+                <i class="fa-solid fa-square-check"></i> Take Survey
+            </button>
+            <button class="nav-btn" onclick="switchView('analytics')">
+                <i class="fa-solid fa-chart-line"></i> Analytics
+            </button>
+        </div>
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle Theme">
+            <i class="fa-solid fa-moon"></i>
+        </button>
+    </header>
+
+    <main class="container">
+        
+        <!-- ADMIN PANEL VIEW -->
+        <section id="admin-view" class="view-section active">
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title"><i class="fa-solid fa-calendar-day"></i> Episode Details</h2>
+                    <button class="btn btn-secondary" onclick="loadMockData()">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> Load Demo Episode
+                    </button>
+                </div>
+                <div class="form-group">
+                    <label for="episode-date">Episode Date (Sunday)</label>
+                    <input type="date" id="episode-date" class="form-control" style="max-width: 250px;">
+                    <small style="color: var(--text-muted); display: block; margin-top: 0.25rem;">Automatically calculated to the next Sunday, but you can change it.</small>
+                </div>
+            </div>
+
+            <!-- STORIES MANAGEMENT -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title"><i class="fa-solid fa-photo-film"></i> Episode Stories</h2>
+                    <button class="btn btn-primary" onclick="addStoryInput()">
+                        <i class="fa-solid fa-plus"></i> Add Story
+                    </button>
+                </div>
+                <p style="color: var(--text-muted); margin-bottom: 1rem;">Add the list of stories for this episode. Upload an image for each story.</p>
+                <div id="stories-container" class="creator-list">
+                    <!-- Dynamic Stories Go Here -->
+                </div>
+            </div>
+
+            <!-- PRESENTERS MANAGEMENT -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title"><i class="fa-solid fa-users"></i> Presenters & Hosts</h2>
+                    <button class="btn btn-primary" onclick="addPresenterInput()">
+                        <i class="fa-solid fa-plus"></i> Add Presenter
+                    </button>
+                </div>
+                <p style="color: var(--text-muted); margin-bottom: 1rem;">Add the presenters who appeared in this episode.</p>
+                <div id="presenters-container" class="creator-list">
+                    <!-- Dynamic Presenters Go Here -->
+                </div>
+            </div>
+
+            <!-- ACTIONS -->
+            <div style="display: flex; gap: 1rem; justify-content: flex-end; margin-bottom: 3rem;">
+                <button class="btn btn-secondary" onclick="resetConfig()">
+                    <i class="fa-solid fa-trash-can"></i> Clear All
+                </button>
+                <button class="btn btn-success" onclick="saveAndPublish()">
+                    <i class="fa-solid fa-floppy-disk"></i> Save & Publish Survey
+                </button>
+            </div>
+        </section>
+
+        <!-- SURVEY PARTICIPANT VIEW -->
+        <section id="survey-view" class="view-section">
+            <div class="card" id="survey-form-card">
+                <div class="survey-progress-bar">
+                    <div id="survey-progress-fill" class="survey-progress-fill"></div>
+                </div>
+
+                <form id="survey-form" onsubmit="handleSurveySubmit(event)">
+                    
+                    <!-- STEP 1: GENERAL PROGRAMME -->
+                    <div class="survey-step active" data-step="1">
+                        <h2 class="card-title" style="margin-bottom: 1.5rem;"><i class="fa-solid fa-circle-play"></i> General Programme Rating</h2>
+                        
+                        <div class="form-group">
+                            <label>1. Overall, how would you rate tonight's programme?</label>
+                            <div class="stars-container" data-input-id="overall-rating">
+                                <i class="fa-solid fa-star star-rating" data-val="1"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="2"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="3"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="4"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="5"></i>
+                            </div>
+                            <input type="hidden" id="overall-rating" required>
+                            <div style="display: flex; justify-content: space-between; max-width: 250px; font-size: 0.8rem; color: var(--text-muted);">
+                                <span>Poor</span>
+                                <span>Excellent</span>
+                            </div>
+                        </div>
+
+                        <div class="form-group" style="margin-top: 2rem;">
+                            <label>2. How likely are you to watch next week's episode?</label>
+                            <div class="scale-container" data-input-id="next-week-likelihood">
+                                <button type="button" class="scale-btn" data-val="1">1</button>
+                                <button type="button" class="scale-btn" data-val="2">2</button>
+                                <button type="button" class="scale-btn" data-val="3">3</button>
+                                <button type="button" class="scale-btn" data-val="4">4</button>
+                                <button type="button" class="scale-btn" data-val="5">5</button>
+                                <button type="button" class="scale-btn" data-val="6">6</button>
+                                <button type="button" class="scale-btn" data-val="7">7</button>
+                                <button type="button" class="scale-btn" data-val="8">8</button>
+                                <button type="button" class="scale-btn" data-val="9">9</button>
+                                <button type="button" class="scale-btn" data-val="10">10</button>
+                            </div>
+                            <input type="hidden" id="next-week-likelihood" required>
+                            <div style="display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--text-muted);">
+                                <span>Not at all likely</span>
+                                <span>Extremely likely</span>
+                            </div>
+                        </div>
+
+                        <div class="form-group" style="margin-top: 2rem;">
+                            <label>3. How did tonight's episode compare to your usual expectations of the show?</label>
+                            <div class="choices-container" data-input-id="expectation-compare">
+                                <div class="choice-box" data-val="Much worse"><div class="choice-icon"></div> Much worse</div>
+                                <div class="choice-box" data-val="Worse"><div class="choice-icon"></div> Worse</div>
+                                <div class="choice-box" data-val="About the same"><div class="choice-icon"></div> About the same</div>
+                                <div class="choice-box" data-val="Better"><div class="choice-icon"></div> Better</div>
+                                <div class="choice-box" data-val="Much better"><div class="choice-icon"></div> Much better</div>
+                            </div>
+                            <input type="hidden" id="expectation-compare" required>
+                        </div>
+                    </div>
+
+                    <!-- STEP 2: INTRO & STUDIO -->
+                    <div class="survey-step" data-step="2">
+                        <h2 class="card-title" style="margin-bottom: 1.5rem;"><i class="fa-solid fa-tv"></i> Show Intro & Studio Presentation</h2>
+                        
+                        <div class="form-group">
+                            <label>4. How effective was tonight's show intro (what's coming up section) in drawing you in?</label>
+                            <div class="choices-container" data-input-id="intro-effective">
+                                <div class="choice-box" data-val="Not at all"><div class="choice-icon"></div> Not at all</div>
+                                <div class="choice-box" data-val="Slightly"><div class="choice-icon"></div> Slightly</div>
+                                <div class="choice-box" data-val="Moderately"><div class="choice-icon"></div> Moderately</div>
+                                <div class="choice-box" data-val="Very"><div class="choice-icon"></div> Very</div>
+                                <div class="choice-box" data-val="Extremely"><div class="choice-icon"></div> Extremely</div>
+                            </div>
+                            <input type="hidden" id="intro-effective" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="intro-comments">5. Any comments on the show intro? (What worked or didn't work)</label>
+                            <textarea id="intro-comments" class="form-control" placeholder="Optional comments..."></textarea>
+                        </div>
+
+                        <h3 style="margin: 2rem 0 1rem 0; border-top: 1px solid var(--border); padding-top: 1.5rem;">6. Rate the studio introductions and outros to each story</h3>
+                        
+                        <div class="form-group">
+                            <label>Clarity of information</label>
+                            <div class="stars-container" data-input-id="studio-clarity">
+                                <i class="fa-solid fa-star star-rating" data-val="1"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="2"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="3"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="4"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="5"></i>
+                            </div>
+                            <input type="hidden" id="studio-clarity" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Anchor's delivery</label>
+                            <div class="stars-container" data-input-id="studio-anchor">
+                                <i class="fa-solid fa-star star-rating" data-val="1"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="2"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="3"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="4"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="5"></i>
+                            </div>
+                            <input type="hidden" id="studio-anchor" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Transition between stories</label>
+                            <div class="stars-container" data-input-id="studio-transition">
+                                <i class="fa-solid fa-star star-rating" data-val="1"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="2"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="3"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="4"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="5"></i>
+                            </div>
+                            <input type="hidden" id="studio-transition" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Overall studio feel</label>
+                            <div class="stars-container" data-input-id="studio-feel">
+                                <i class="fa-solid fa-star star-rating" data-val="1"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="2"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="3"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="4"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="5"></i>
+                            </div>
+                            <input type="hidden" id="studio-feel" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="studio-comments">Do you have any comments relating to the studio intros/outros?</label>
+                            <textarea id="studio-comments" class="form-control" placeholder="Optional comments..."></textarea>
+                        </div>
+                    </div>
+
+                    <!-- STEP 3: INDIVIDUAL STORIES (DYNAMICAL) -->
+                    <div class="survey-step" data-step="3">
+                        <h2 class="card-title" style="margin-bottom: 0.5rem;"><i class="fa-solid fa-newspaper"></i> Individual Story Ratings</h2>
+                        <p style="color: var(--text-muted); margin-bottom: 1.5rem;">Please review and rate each individual story featured tonight.</p>
+                        <div id="survey-stories-list">
+                            <!-- Injected Dynamically -->
+                        </div>
+                    </div>
+
+                    <!-- STEP 4: PRESENTERS (DYNAMICAL) -->
+                    <div class="survey-step" data-step="4">
+                        <h2 class="card-title" style="margin-bottom: 0.5rem;"><i class="fa-solid fa-microphone"></i> Presenter Feedback</h2>
+                        <p style="color: var(--text-muted); margin-bottom: 1.5rem;">Rate each presenter out of 5 and briefly explain your rating.</p>
+                        <div id="survey-presenters-list">
+                            <!-- Injected Dynamically -->
+                        </div>
+                    </div>
+
+                    <!-- STEP 5: SELECTION, PRODUCTION & FINAL THOUGHTS -->
+                    <div class="survey-step" data-step="5">
+                        <h2 class="card-title" style="margin-bottom: 1.5rem;"><i class="fa-solid fa-clapperboard"></i> Story Selection & Production Elements</h2>
+                        
+                        <div class="form-group">
+                            <label>7. How satisfied were you with the mix of stories tonight?</label>
+                            <div class="choices-container" data-input-id="story-mix">
+                                <div class="choice-box" data-val="Very dissatisfied"><div class="choice-icon"></div> Very dissatisfied</div>
+                                <div class="choice-box" data-val="Dissatisfied"><div class="choice-icon"></div> Dissatisfied</div>
+                                <div class="choice-box" data-val="Neutral"><div class="choice-icon"></div> Neutral</div>
+                                <div class="choice-box" data-val="Satisfied"><div class="choice-icon"></div> Satisfied</div>
+                                <div class="choice-box" data-val="Very satisfied"><div class="choice-icon"></div> Very satisfied</div>
+                            </div>
+                            <input type="hidden" id="story-mix" required>
+                        </div>
+
+                        <div class="form-group" style="margin-top: 2rem;">
+                            <label>8. Did the running order feel right?</label>
+                            <div class="choices-container" data-input-id="running-order">
+                                <div class="choice-box" data-val="Yes, the stories flowed well"><div class="choice-icon"></div> Yes, the stories flowed well</div>
+                                <div class="choice-box" data-val="Mostly, with a few awkward transitions"><div class="choice-icon"></div> Mostly, with a few awkward transitions</div>
+                                <div class="choice-box" data-val="No, the order felt off"><div class="choice-icon"></div> No, the order felt off</div>
+                            </div>
+                            <input type="hidden" id="running-order" required>
+                        </div>
+
+                        <div class="form-group" id="running-order-explain-group" style="display:none;">
+                            <label for="running-order-explain">Explain your rating for the running order:</label>
+                            <textarea id="running-order-explain" class="form-control" placeholder="Please describe what transitions or ordering felt awkward..."></textarea>
+                        </div>
+
+                        <div class="form-group" style="margin-top: 2rem;">
+                            <label>9. What types of stories would you like to see more of? (Select all that apply)</label>
+                            <div class="tags-container" id="story-types-checkboxes">
+                                <div class="tag-checkbox" data-val="Investigative / long-form">Investigative / long-form</div>
+                                <div class="tag-checkbox" data-val="Breaking news">Breaking news</div>
+                                <div class="tag-checkbox" data-val="Political analysis">Political analysis</div>
+                                <div class="tag-checkbox" data-val="Human interest / soft features">Human interest / soft features</div>
+                                <div class="tag-checkbox" data-val="International affairs">International affairs</div>
+                                <div class="tag-checkbox" data-val="Business & economy">Business & economy</div>
+                                <div class="tag-checkbox" data-val="Science & environment">Science & environment</div>
+                            </div>
+                        </div>
+
+                        <h3 style="margin: 2.5rem 0 1rem 0; border-top: 1px solid var(--border); padding-top: 1.5rem;">10. Rate the following production elements</h3>
+                        
+                        <div class="form-group">
+                            <label>Camera work & editing</label>
+                            <div class="stars-container" data-input-id="prod-camera">
+                                <i class="fa-solid fa-star star-rating" data-val="1"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="2"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="3"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="4"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="5"></i>
+                            </div>
+                            <input type="hidden" id="prod-camera" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Graphics & on-screen text</label>
+                            <div class="stars-container" data-input-id="prod-graphics">
+                                <i class="fa-solid fa-star star-rating" data-val="1"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="2"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="3"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="4"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="5"></i>
+                            </div>
+                            <input type="hidden" id="prod-graphics" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Audio quality</label>
+                            <div class="stars-container" data-input-id="prod-audio">
+                                <i class="fa-solid fa-star star-rating" data-val="1"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="2"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="3"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="4"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="5"></i>
+                            </div>
+                            <input type="hidden" id="prod-audio" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Pacing of the show overall (1 = slow/rushed, 5 = perfect pace)</label>
+                            <div class="stars-container" data-input-id="prod-pacing">
+                                <i class="fa-solid fa-star star-rating" data-val="1"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="2"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="3"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="4"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="5"></i>
+                            </div>
+                            <input type="hidden" id="prod-pacing" required>
+                        </div>
+
+                        <h3 style="margin: 2.5rem 0 1rem 0; border-top: 1px solid var(--border); padding-top: 1.5rem;">Your viewing habits</h3>
+                        
+                        <div class="form-group">
+                            <label>12. How did you watch tonight?</label>
+                            <div class="choices-container" data-input-id="view-habit">
+                                <div class="choice-box" data-val="Live broadcast"><div class="choice-icon"></div> Live broadcast</div>
+                                <div class="choice-box" data-val="Recorded / PVR"><div class="choice-icon"></div> Recorded / PVR</div>
+                                <div class="choice-box" data-val="Catch-up / streaming"><div class="choice-icon"></div> Catch-up / streaming</div>
+                            </div>
+                            <input type="hidden" id="view-habit" required>
+                        </div>
+
+                        <h3 style="margin: 2.5rem 0 1rem 0; border-top: 1px solid var(--border); padding-top: 1.5rem;">Final thoughts</h3>
+                        
+                        <div class="form-group">
+                            <label for="enjoy-most">13. What did you enjoy most about tonight's programme?</label>
+                            <textarea id="enjoy-most" class="form-control" placeholder="Tell us what stood out..."></textarea>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="change-improve">14. What would you change or improve?</label>
+                            <textarea id="change-improve" class="form-control" placeholder="Be as specific as you like..."></textarea>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="else-feedback">15. Anything else you'd like the production team to know?</label>
+                            <textarea id="else-feedback" class="form-control" placeholder="Any other feedback..."></textarea>
+                        </div>
+                    </div>
+
+                    <!-- NAVIGATION CONTROLS -->
+                    <div style="display: flex; justify-content: space-between; margin-top: 2rem; border-top: 1px solid var(--border); padding-top: 1.5rem;">
+                        <button type="button" class="btn btn-secondary" id="survey-prev-btn" onclick="surveyNavigate(-1)" style="visibility: hidden;">
+                            <i class="fa-solid fa-arrow-left"></i> Back
+                        </button>
+                        <button type="button" class="btn btn-primary" id="survey-next-btn" onclick="surveyNavigate(1)">
+                            Next <i class="fa-solid fa-arrow-right"></i>
+                        </button>
+                        <button type="submit" class="btn btn-success" id="survey-submit-btn" style="display: none;">
+                            Submit Survey <i class="fa-solid fa-paper-plane"></i>
+                        </button>
+                    </div>
+
+                </form>
+            </div>
+
+            <!-- SUCCESS CELEBRATION CARD -->
+            <div class="card success-card" id="survey-success-card" style="display: none;">
+                <div class="success-icon">
+                    <i class="fa-solid fa-check"></i>
+                </div>
+                <h2>Thank you for your feedback!</h2>
+                <p style="color: var(--text-muted); margin: 1rem 0 2rem 0; font-size: 1.1rem;">
+                    Your ratings and suggestions have been successfully recorded and shared with the production team.
+                </p>
+                <button class="btn btn-primary" onclick="restartSurvey()">
+                    <i class="fa-solid fa-rotate-left"></i> Submit Another Response
+                </button>
+            </div>
+        </section>
+
+        <!-- ANALYTICS / VIEW RESULTS VIEW -->
+        <section id="analytics-view" class="view-section">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-value" id="stat-responses">0</div>
+                    <div class="stat-label">Total Responses</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="stat-overall">0.0</div>
+                    <div class="stat-label">Overall Rating (out of 5)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="stat-likelihood">0.0</div>
+                    <div class="stat-label">Next Week Likelihood (out of 10)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="stat-story-avg">0.0</div>
+                    <div class="stat-label">Story Average Quality</div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title"><i class="fa-solid fa-square-poll-vertical"></i> Programme & Production Metrics</h2>
+                    <button class="btn btn-danger btn-sm" onclick="clearAnalytics()" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">
+                        <i class="fa-solid fa-circle-xmark"></i> Reset Data
+                    </button>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr; gap: 2rem;">
+                    <!-- Episode overall charts -->
+                    <div>
+                        <h3 style="margin-bottom: 1rem; font-size: 1.1rem;">Studio & Show Elements</h3>
+                        <div id="studio-metrics-chart">
+                            <!-- Injected dynamically -->
+                        </div>
+                    </div>
+                    <div>
+                        <h3 style="margin-bottom: 1rem; font-size: 1.1rem;">Production elements</h3>
+                        <div id="production-metrics-chart">
+                            <!-- Injected dynamically -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- STORIES ANALYTICS -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title"><i class="fa-solid fa-rectangle-list"></i> Story-by-Story Breakdown</h2>
+                </div>
+                <div id="stories-analytics-container">
+                    <!-- Injected dynamically -->
+                </div>
+            </div>
+
+            <!-- PRESENTERS ANALYTICS -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title"><i class="fa-solid fa-microphone-lines"></i> Presenter Feedback Summary</h2>
+                </div>
+                <div id="presenters-analytics-container">
+                    <!-- Injected dynamically -->
+                </div>
+            </div>
+
+            <!-- QUALITATIVE COMMENTS -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title"><i class="fa-solid fa-comments"></i> Panelist Comments</h2>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr; gap: 1.5rem;">
+                    <div>
+                        <h3 style="font-size: 1rem; margin-bottom: 0.5rem; color: var(--primary);">What they enjoyed most:</h3>
+                        <div class="comments-list" id="comments-enjoyed"></div>
+                    </div>
+                    <div>
+                        <h3 style="font-size: 1rem; margin-bottom: 0.5rem; color: var(--danger);">What to improve:</h3>
+                        <div class="comments-list" id="comments-improve"></div>
+                    </div>
+                    <div>
+                        <h3 style="font-size: 1rem; margin-bottom: 0.5rem; color: var(--text-main);">Intro comments:</h3>
+                        <div class="comments-list" id="comments-intro"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer>
+        <p>&copy; 2026 Carte Blanche Production Panel Survey Dashboard</p>
+    </footer>
+
+    <!-- Canvas Confetti Library for Premium Submit Celebration -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <!-- App Logic Script -->
+    <script src="app.js"></script>
+</body>
+</html>
