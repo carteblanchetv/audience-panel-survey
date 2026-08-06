@@ -736,7 +736,8 @@ function handleSurveySubmit(event) {
         viewHabit: document.getElementById("view-habit").value,
         enjoyMost: document.getElementById("enjoy-most").value,
         changeImprove: document.getElementById("change-improve").value,
-        elseFeedback: document.getElementById("else-feedback").value
+        elseFeedback: document.getElementById("else-feedback").value,
+        storySuggestions: document.getElementById("story-suggestions").value
     };
 
     surveyResponses.push(response);
@@ -1004,10 +1005,12 @@ function renderComments() {
     const enjoyedList = document.getElementById("comments-enjoyed");
     const improveList = document.getElementById("comments-improve");
     const introList = document.getElementById("comments-intro");
+    const suggestionsList = document.getElementById("comments-suggestions");
 
     const enjoyedHtml = [];
     const improveHtml = [];
     const introHtml = [];
+    const suggestionsHtml = [];
 
     surveyResponses.forEach((r, idx) => {
         const author = r.name && r.surname ? `${r.name} ${r.surname}` : `Panelist #${idx + 1}`;
@@ -1020,11 +1023,15 @@ function renderComments() {
         if (r.introComments && r.introComments.trim()) {
             introHtml.push(`<div class="comment-item">${r.introComments.trim()}<div class="comment-author">${author}</div></div>`);
         }
+        if (r.storySuggestions && r.storySuggestions.trim()) {
+            suggestionsHtml.push(`<div class="comment-item">${r.storySuggestions.trim()}<div class="comment-author">${author}</div></div>`);
+        }
     });
 
     enjoyedList.innerHTML = enjoyedHtml.length > 0 ? enjoyedHtml.join("") : `<p style="color: var(--text-muted); font-size:0.9rem;">No comments yet.</p>`;
     improveList.innerHTML = improveHtml.length > 0 ? improveHtml.join("") : `<p style="color: var(--text-muted); font-size:0.9rem;">No comments yet.</p>`;
     introList.innerHTML = introHtml.length > 0 ? introHtml.join("") : `<p style="color: var(--text-muted); font-size:0.9rem;">No comments yet.</p>`;
+    suggestionsList.innerHTML = suggestionsHtml.length > 0 ? suggestionsHtml.join("") : `<p style="color: var(--text-muted); font-size:0.9rem;">No comments yet.</p>`;
 }
 
 function renderEmptyCharts() {
@@ -1035,6 +1042,7 @@ function renderEmptyCharts() {
     document.getElementById("comments-enjoyed").innerHTML = `<p style="color: var(--text-muted); padding: 1rem 0;">No data yet.</p>`;
     document.getElementById("comments-improve").innerHTML = `<p style="color: var(--text-muted); padding: 1rem 0;">No data yet.</p>`;
     document.getElementById("comments-intro").innerHTML = `<p style="color: var(--text-muted); padding: 1rem 0;">No data yet.</p>`;
+    document.getElementById("comments-suggestions").innerHTML = `<p style="color: var(--text-muted); padding: 1rem 0;">No data yet.</p>`;
 }
 
 function clearAnalytics() {

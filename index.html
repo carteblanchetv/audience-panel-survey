@@ -380,6 +380,11 @@
                             <label for="else-feedback">15. Anything else you'd like the production team to know?</label>
                             <textarea id="else-feedback" class="form-control" placeholder="Any other feedback..."></textarea>
                         </div>
+
+                        <div class="form-group">
+                            <label for="story-suggestions">16. Do you have any story suggestions or topics you think Carte Blanche should investigate next?</label>
+                            <textarea id="story-suggestions" class="form-control" placeholder="Tell us what stories we should look into next..."></textarea>
+                        </div>
                     </div>
 
                     <!-- NAVIGATION CONTROLS -->
@@ -482,20 +487,28 @@
             <!-- QUALITATIVE COMMENTS -->
             <div class="card">
                 <div class="card-header">
-                    <h2 class="card-title"><i class="fa-solid fa-comments"></i> Panelist Comments</h2>
+                    <h2 class="card-title"><i class="fa-solid fa-comments"></i> Panelist Comments & Suggestions</h2>
                 </div>
                 <div style="display: grid; grid-template-columns: 1fr; gap: 1.5rem;">
-                    <div>
-                        <h3 style="font-size: 1rem; margin-bottom: 0.5rem; color: var(--primary);">What they enjoyed most:</h3>
-                        <div class="comments-list" id="comments-enjoyed"></div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+                        <div>
+                            <h3 style="font-size: 1rem; margin-bottom: 0.5rem; color: var(--primary);">What they enjoyed most:</h3>
+                            <div class="comments-list" id="comments-enjoyed"></div>
+                        </div>
+                        <div>
+                            <h3 style="font-size: 1rem; margin-bottom: 0.5rem; color: var(--danger);">What to improve:</h3>
+                            <div class="comments-list" id="comments-improve"></div>
+                        </div>
                     </div>
-                    <div>
-                        <h3 style="font-size: 1rem; margin-bottom: 0.5rem; color: var(--danger);">What to improve:</h3>
-                        <div class="comments-list" id="comments-improve"></div>
-                    </div>
-                    <div>
-                        <h3 style="font-size: 1rem; margin-bottom: 0.5rem; color: var(--text-main);">Intro comments:</h3>
-                        <div class="comments-list" id="comments-intro"></div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; border-top: 1px solid var(--border); padding-top: 1.5rem;">
+                        <div>
+                            <h3 style="font-size: 1rem; margin-bottom: 0.5rem; color: var(--text-main);">Intro comments:</h3>
+                            <div class="comments-list" id="comments-intro"></div>
+                        </div>
+                        <div>
+                            <h3 style="font-size: 1rem; margin-bottom: 0.5rem; color: var(--accent);">Story Suggestions:</h3>
+                            <div class="comments-list" id="comments-suggestions"></div>
+                        </div>
                     </div>
                 </div>
             </div>
