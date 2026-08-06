@@ -1335,48 +1335,49 @@ function deleteDraft() {
 }
 
 // Dashboard & Modal Renderers
+function formatActiveEpisodeDate(dateString) {
+    if (!dateString) return "No active survey";
+    const d = new Date(dateString);
+    if (isNaN(d.getTime())) return dateString;
+    const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const day = d.getUTCDate();
+    const month = months[d.getUTCMonth()];
+    const year = d.getUTCFullYear();
+    return `${day} ${month} ${year}`;
+}
+
+function deleteSurvey(dateStr) {
+    if (confirm(`Are you sure you want to delete your submitted survey for episode ${dateStr}? This action cannot be undone.`)) {
+        surveyResponses = surveyResponses.filter(r => !(r.email === currentUser && r.date === dateStr));
+        saveToLocalStorage();
+        renderDashboard();
+        alert("Survey response deleted.");
+    }
+}
+
 function renderDashboard() {
     if (!currentUser || currentRole !== 'panelist') return;
 
     document.getElementById("dashboard-user-greeting").textContent = `Welcome back to your dashboard, ${currentUser}!`;
-    document.getElementById("dashboard-episode-date").textContent = appConfig.date || "No episode published yet";
+    document.getElementById("dashboard-episode-date").textContent = formatActiveEpisodeDate(appConfig.date);
 
     const actionsContainer = document.getElementById("dashboard-active-survey-actions");
-    const pastContainer = document.getElementById("dashboard-past-surveys-list");
+    const submittedContainer = document.getElementById("dashboard-submitted-surveys-list");
+    const completedContainer = document.getElementById("dashboard-completed-surveys-list");
 
     actionsContainer.innerHTML = "";
-    pastContainer.innerHTML = "";
+    submittedContainer.innerHTML = "";
+    completedContainer.innerHTML = "";
 
     const existingSubmission = surveyResponses.find(r => r.email === currentUser && r.date === appConfig.date);
     const draft = localStorage.getItem(`cb_draft_${currentUser}_${appConfig.date}`);
 
     if (existingSubmission) {
-        const editable = isEditingAllowed(appConfig.date);
-        if (editable) {
-            actionsContainer.innerHTML = `
-                <div style="display:flex; flex-direction:column; gap:0.5rem; width:100%;">
-                    <p style="color: var(--success); font-weight:600;"><i class="fa-solid fa-circle-check"></i> You have submitted your feedback for this episode.</p>
-                    <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
-                        <button type="button" class="btn btn-primary" onclick="startEditingSurvey()">
-                            <i class="fa-solid fa-pen-to-square"></i> Edit Your Submission
-                        </button>
-                        <button type="button" class="btn btn-secondary" onclick="viewPastSurvey('${appConfig.date}')">
-                            <i class="fa-solid fa-eye"></i> View Your Responses
-                        </button>
-                    </div>
-                    <small style="color:var(--text-muted);">Note: You can edit your submission up until Friday 23:59 of this week.</small>
-                </div>
-            `;
-        } else {
-            actionsContainer.innerHTML = `
-                <div style="display:flex; flex-direction:column; gap:0.5rem; width:100%;">
-                    <p style="color: var(--text-muted); font-weight:600;"><i class="fa-solid fa-lock"></i> Feedback submitted. Editing closed on Friday.</p>
-                    <button type="button" class="btn btn-secondary" onclick="viewPastSurvey('${appConfig.date}')" style="align-self: flex-start;">
-                        <i class="fa-solid fa-eye"></i> View Your Responses
-                    </button>
-                </div>
-            `;
-        }
+        actionsContainer.innerHTML = `
+            <div style="display:flex; flex-direction:column; gap:0.5rem; width:100%;">
+                <p style="color: var(--success); font-weight:600;"><i class="fa-solid fa-circle-check"></i> You have already submitted feedback for this episode. You can view, edit, or delete it under "Submitted Surveys" below.</p>
+            </div>
+        `;
     } else if (draft) {
         actionsContainer.innerHTML = `
             <div style="display:flex; flex-direction:column; gap:0.5rem; width:100%;">
@@ -1403,20 +1404,50 @@ function renderDashboard() {
         }
     }
 
-    const userPast = surveyResponses.filter(r => r.email === currentUser);
-    if (userPast.length === 0) {
-        pastContainer.innerHTML = `<p style="color:var(--text-muted); font-size:0.9rem;">You have not completed any surveys yet.</p>`;
+    // Filter user responses into editable (submitted before Friday deadline) and locked (completed)
+    const userSubmissions = surveyResponses.filter(r => r.email === currentUser);
+    const openSurveys = userSubmissions.filter(r => isEditingAllowed(r.date));
+    const closedSurveys = userSubmissions.filter(r => !isEditingAllowed(r.date));
+
+    if (openSurveys.length === 0) {
+        submittedContainer.innerHTML = `<p style="color:var(--text-muted); font-size:0.9rem;">No submitted surveys are currently open for editing.</p>`;
     } else {
-        pastContainer.innerHTML = userPast.map(resp => `
-            <div class="card" style="display:flex; justify-content:space-between; align-items:center; background:var(--bg-card); border: 1px solid var(--border); border-radius:8px; padding:1rem; margin-bottom:0;">
+        submittedContainer.innerHTML = openSurveys.map(resp => `
+            <div class="card" style="display:flex; justify-content:space-between; align-items:center; background:var(--bg-card); border: 1px solid var(--border); border-radius:8px; padding:1.25rem; margin-bottom:0; flex-wrap:wrap; gap:1rem;">
                 <div>
-                    <strong style="color:var(--primary); font-size:1.05rem;">Episode: ${resp.date}</strong>
+                    <strong style="color:var(--success); font-size:1.05rem;">Episode: ${formatActiveEpisodeDate(resp.date)}</strong>
                     <div style="font-size:0.85rem; color:var(--text-muted); margin-top:0.25rem;">
                         Score Given: ${resp.overallRating}★ | Submitted by: ${resp.name} ${resp.surname}
                     </div>
                 </div>
+                <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="viewPastSurvey('${resp.date}')" style="padding:0.4rem 0.8rem; font-size:0.85rem;">
+                        <i class="fa-solid fa-eye"></i> View (Read Only)
+                    </button>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="startEditingSurvey()" style="padding:0.4rem 0.8rem; font-size:0.85rem;">
+                        <i class="fa-solid fa-pen-to-square"></i> Edit
+                    </button>
+                    <button type="button" class="btn btn-danger btn-sm" onclick="deleteSurvey('${resp.date}')" style="padding:0.4rem 0.8rem; font-size:0.85rem; background:var(--danger); border-color:var(--danger); color:#fff;">
+                        <i class="fa-solid fa-trash-can"></i> Delete
+                    </button>
+                </div>
+            </div>
+        `).join("");
+    }
+
+    if (closedSurveys.length === 0) {
+        completedContainer.innerHTML = `<p style="color:var(--text-muted); font-size:0.9rem;">No locked/completed surveys.</p>`;
+    } else {
+        completedContainer.innerHTML = closedSurveys.map(resp => `
+            <div class="card" style="display:flex; justify-content:space-between; align-items:center; background:var(--bg-card); border: 1px solid var(--border); border-radius:8px; padding:1.25rem; margin-bottom:0; flex-wrap:wrap; gap:1rem;">
+                <div>
+                    <strong style="color:var(--text-muted); font-size:1.05rem;">Episode: ${formatActiveEpisodeDate(resp.date)}</strong>
+                    <div style="font-size:0.85rem; color:var(--text-muted); margin-top:0.25rem;">
+                        Score Given: ${resp.overallRating}★ | Locked on Friday
+                    </div>
+                </div>
                 <button type="button" class="btn btn-secondary btn-sm" onclick="viewPastSurvey('${resp.date}')" style="padding:0.4rem 0.8rem; font-size:0.85rem;">
-                    <i class="fa-solid fa-eye"></i> View
+                    <i class="fa-solid fa-eye"></i> View (Read Only)
                 </button>
             </div>
         `).join("");

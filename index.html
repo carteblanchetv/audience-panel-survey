@@ -164,20 +164,29 @@
                     
                     <!-- ACTIVE SURVEY CARD -->
                     <div class="card" style="border: 1px solid var(--primary); background: rgba(0, 82, 204, 0.03); margin-bottom: 0; padding: 2rem;">
-                        <h3 style="display: flex; align-items: center; gap: 0.75rem; font-size: 1.3rem; margin-bottom: 1rem; color: var(--text-main);"><i class="fa-solid fa-square-check" style="color: var(--primary); font-size: 1.4rem;"></i> Active Feedback Survey</h3>
+                        <h3 style="display: flex; align-items: center; gap: 0.75rem; font-size: 1.3rem; margin-bottom: 1rem; color: var(--text-main);"><i class="fa-solid fa-play" style="color: var(--primary); font-size: 1.4rem;"></i> Active Feedback Survey</h3>
                         <p style="color: var(--text-muted); font-size: 1.05rem; margin-bottom: 1.5rem;">
-                            Episode Date: <strong id="dashboard-episode-date" style="color: var(--primary); font-weight: 700;">Sunday...</strong>
+                            Episode Date: <strong id="dashboard-episode-date" style="color: var(--primary); font-weight: 700;">Loading...</strong>
                         </p>
                         <div id="dashboard-active-survey-actions" style="display: flex; gap: 1rem; flex-wrap: wrap;">
                             <!-- Dynamically generated action buttons -->
                         </div>
                     </div>
 
-                    <!-- PAST SUBMISSIONS CARD -->
-                    <div class="card" style="margin-bottom: 0; padding: 2rem;">
-                        <h3 style="display: flex; align-items: center; gap: 0.75rem; font-size: 1.3rem; margin-bottom: 1rem; color: var(--text-main);"><i class="fa-solid fa-clock-rotate-left" style="color: var(--secondary); font-size: 1.4rem;"></i> Your Completed Surveys</h3>
-                        <p style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 1.5rem;">Click a past survey to review your responses and ratings.</p>
-                        <div id="dashboard-past-surveys-list" style="display: flex; flex-direction: column; gap: 1rem;">
+                    <!-- SUBMITTED SURVEYS (EDITABLE) CARD -->
+                    <div class="card" style="margin-bottom: 0; padding: 2rem; border-left: 4px solid var(--success);">
+                        <h3 style="display: flex; align-items: center; gap: 0.75rem; font-size: 1.3rem; margin-bottom: 0.5rem; color: var(--text-main);"><i class="fa-solid fa-file-pen" style="color: var(--success); font-size: 1.4rem;"></i> Submitted Surveys (Open to Edit)</h3>
+                        <p style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 1.5rem;">These surveys have been submitted but are still open for editing or deletion until Friday 23:59 of their broadcast week.</p>
+                        <div id="dashboard-submitted-surveys-list" style="display: flex; flex-direction: column; gap: 1rem;">
+                            <!-- Dynamically populated list -->
+                        </div>
+                    </div>
+
+                    <!-- COMPLETED SURVEYS (LOCKED) CARD -->
+                    <div class="card" style="margin-bottom: 0; padding: 2rem; border-left: 4px solid var(--text-muted);">
+                        <h3 style="display: flex; align-items: center; gap: 0.75rem; font-size: 1.3rem; margin-bottom: 0.5rem; color: var(--text-main);"><i class="fa-solid fa-lock" style="color: var(--text-muted); font-size: 1.4rem;"></i> Completed Surveys (Locked)</h3>
+                        <p style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 1.5rem;">These surveys are closed and locked. You can review your responses as Read-Only, but edits and deletions are no longer allowed.</p>
+                        <div id="dashboard-completed-surveys-list" style="display: flex; flex-direction: column; gap: 1rem;">
                             <!-- Dynamically populated list -->
                         </div>
                     </div>
