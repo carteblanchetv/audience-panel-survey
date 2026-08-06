@@ -64,9 +64,9 @@ const MOCK_RESPONSES = [
         studioFeel: 5,
         studioComments: "The studio lighting looked improved tonight. Seamless handovers.",
         stories: {
-            "mock-s1": { quality: 4, engagement: 5, accuracy: 4, length: "Just Right", comments: "Superb drone footage and hard questioning of the spokesperson." },
-            "mock-s2": { quality: 5, engagement: 5, accuracy: 5, length: "Too Short", comments: "Need a follow up episode! Outstanding journalism." },
-            "mock-s3": { quality: 3, engagement: 3, accuracy: 4, length: "Just Right", comments: "Lighter story was a nice change of pace after two heavy exposes." }
+            "mock-s1": { overall: 4, production: 4, engagement: 5, understanding: 4, length: "Just Right", comments: "Superb drone footage and hard questioning of the spokesperson." },
+            "mock-s2": { overall: 5, production: 5, engagement: 5, understanding: 5, length: "Too Short", comments: "Need a follow up episode! Outstanding journalism." },
+            "mock-s3": { overall: 3, production: 4, engagement: 3, understanding: 4, length: "Just Right", comments: "Lighter story was a nice change of pace after two heavy exposes." }
         },
         presenters: {
             "mock-p1": { rating: 5, comment: "Claire is a fantastic anchor, very professional." },
@@ -97,9 +97,9 @@ const MOCK_RESPONSES = [
         studioFeel: 4,
         studioComments: "A bit rushed in the first transition.",
         stories: {
-            "mock-s1": { quality: 4, engagement: 4, accuracy: 4, length: "Too Long", comments: "A bit repetitive in the middle." },
-            "mock-s2": { quality: 4, engagement: 4, accuracy: 4, length: "Just Right", comments: "Eye opening." },
-            "mock-s3": { quality: 4, engagement: 4, accuracy: 4, length: "Just Right", comments: "Cute penguins." }
+            "mock-s1": { overall: 4, production: 4, engagement: 4, understanding: 4, length: "Too Long", comments: "A bit repetitive in the middle." },
+            "mock-s2": { overall: 4, production: 4, engagement: 4, understanding: 4, length: "Just Right", comments: "Eye opening." },
+            "mock-s3": { overall: 4, production: 4, engagement: 4, understanding: 4, length: "Just Right", comments: "Cute penguins." }
         },
         presenters: {
             "mock-p1": { rating: 4, comment: "Reliable as always." },
@@ -767,8 +767,8 @@ function renderSurveyForms() {
                     
                     <div class="story-meta-ratings">
                         <div class="form-group">
-                            <label>Overall quality</label>
-                            <div class="stars-container" data-story-rating="quality">
+                            <label>Overall Score *</label>
+                            <div class="stars-container" data-story-rating="overall">
                                 <i class="fa-solid fa-star star-rating" data-val="1"></i>
                                 <i class="fa-solid fa-star star-rating" data-val="2"></i>
                                 <i class="fa-solid fa-star star-rating" data-val="3"></i>
@@ -778,7 +778,18 @@ function renderSurveyForms() {
                         </div>
 
                         <div class="form-group">
-                            <label>How engaging was it?</label>
+                            <label>Production Quality (camera work, structure, music) *</label>
+                            <div class="stars-container" data-story-rating="production">
+                                <i class="fa-solid fa-star star-rating" data-val="1"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="2"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="3"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="4"></i>
+                                <i class="fa-solid fa-star star-rating" data-val="5"></i>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label>How engaging was it? *</label>
                             <div class="stars-container" data-story-rating="engagement">
                                 <i class="fa-solid fa-star star-rating" data-val="1"></i>
                                 <i class="fa-solid fa-star star-rating" data-val="2"></i>
@@ -789,8 +800,8 @@ function renderSurveyForms() {
                         </div>
 
                         <div class="form-group">
-                            <label>Reporting & accuracy</label>
-                            <div class="stars-container" data-story-rating="accuracy">
+                            <label>How easy was it to understand? *</label>
+                            <div class="stars-container" data-story-rating="understanding">
                                 <i class="fa-solid fa-star star-rating" data-val="1"></i>
                                 <i class="fa-solid fa-star star-rating" data-val="2"></i>
                                 <i class="fa-solid fa-star star-rating" data-val="3"></i>
@@ -800,7 +811,7 @@ function renderSurveyForms() {
                         </div>
 
                         <div class="form-group">
-                            <label>Length of the story</label>
+                            <label>Length of the story *</label>
                             <div class="length-selector" data-story-length>
                                 <div class="length-btn" data-val="Too Short" onclick="selectLengthBtn(this)">Too Short</div>
                                 <div class="length-btn active" data-val="Just Right" onclick="selectLengthBtn(this)">Just Right</div>
@@ -810,7 +821,7 @@ function renderSurveyForms() {
                     </div>
 
                     <div class="form-group" style="margin-top: 1rem;">
-                        <label>Explain your ratings in detail below.</label>
+                        <label>Explain your above ratings in detail. *</label>
                         <textarea class="form-control story-comment" placeholder="Please write your explanation here (required)..." rows="2" required></textarea>
                     </div>
                 </div>
@@ -833,7 +844,7 @@ function renderSurveyForms() {
                 </div>
                 <div style="flex-grow: 1; display: flex; flex-direction: column; gap: 0.5rem; width: 100%;">
                     <div class="form-group" style="margin-bottom: 0.25rem;">
-                        <label style="font-size:0.95rem; font-weight: 600;">Rate presenter (1-5)</label>
+                        <label style="font-size:0.95rem; font-weight: 600;">Rate presenter (1-5) *</label>
                         <div class="stars-container" data-pres-rating>
                             <i class="fa-solid fa-star star-rating" data-val="1"></i>
                             <i class="fa-solid fa-star star-rating" data-val="2"></i>
@@ -843,7 +854,7 @@ function renderSurveyForms() {
                         </div>
                     </div>
                     <div class="form-group">
-                        <label style="font-size:0.95rem; font-weight: 600;">Explain your rating (required)</label>
+                        <label style="font-size:0.95rem; font-weight: 600;">Explain your rating *</label>
                         <textarea class="form-control pres-comment" placeholder="Describe why you gave this rating..." rows="4" required></textarea>
                     </div>
                 </div>
@@ -926,15 +937,17 @@ function validateCurrentStep() {
         const rows = currentStepDiv.querySelectorAll(".survey-story-row");
         rows.forEach(row => {
             const title = row.querySelector("h3").textContent.trim();
-            const qualityStars = row.querySelector('[data-story-rating="quality"] .star-rating.active');
+            const overallStars = row.querySelector('[data-story-rating="overall"] .star-rating.active');
+            const productionStars = row.querySelector('[data-story-rating="production"] .star-rating.active');
             const engagementStars = row.querySelector('[data-story-rating="engagement"] .star-rating.active');
-            const accuracyStars = row.querySelector('[data-story-rating="accuracy"] .star-rating.active');
+            const understandingStars = row.querySelector('[data-story-rating="understanding"] .star-rating.active');
             const comment = row.querySelector('.story-comment').value.trim();
             
             let missingStoryRatings = [];
-            if (!qualityStars) missingStoryRatings.push("Quality Rating");
-            if (!engagementStars) missingStoryRatings.push("Engagement Rating");
-            if (!accuracyStars) missingStoryRatings.push("Accuracy Rating");
+            if (!overallStars) missingStoryRatings.push("Overall Score");
+            if (!productionStars) missingStoryRatings.push("Production Quality");
+            if (!engagementStars) missingStoryRatings.push("Engagement");
+            if (!understandingStars) missingStoryRatings.push("Understanding");
             if (!comment) missingStoryRatings.push("Rating Explanation");
             
             if (missingStoryRatings.length > 0) {
@@ -981,13 +994,14 @@ function handleSurveySubmit(event) {
     const storyRatings = {};
     document.querySelectorAll(".survey-story-row").forEach(row => {
         const id = row.getAttribute("data-story-id");
-        const quality = row.querySelectorAll('[data-story-rating="quality"] .star-rating.active').length;
+        const overall = row.querySelectorAll('[data-story-rating="overall"] .star-rating.active').length;
+        const production = row.querySelectorAll('[data-story-rating="production"] .star-rating.active').length;
         const engagement = row.querySelectorAll('[data-story-rating="engagement"] .star-rating.active').length;
-        const accuracy = row.querySelectorAll('[data-story-rating="accuracy"] .star-rating.active').length;
+        const understanding = row.querySelectorAll('[data-story-rating="understanding"] .star-rating.active').length;
         const length = row.querySelector('[data-story-length] .length-btn.active').getAttribute("data-val");
         const comments = row.querySelector(".story-comment").value;
 
-        storyRatings[id] = { quality, engagement, accuracy, length, comments };
+        storyRatings[id] = { overall, production, engagement, understanding, length, comments };
     });
 
     // Gather Presenters Data
@@ -1117,14 +1131,15 @@ function saveDraft(showAlert = false) {
     draft.stories = {};
     document.querySelectorAll(".survey-story-row").forEach(row => {
         const id = row.getAttribute("data-story-id");
-        const quality = row.querySelectorAll('[data-story-rating="quality"] .star-rating.active').length;
+        const overall = row.querySelectorAll('[data-story-rating="overall"] .star-rating.active').length;
+        const production = row.querySelectorAll('[data-story-rating="production"] .star-rating.active').length;
         const engagement = row.querySelectorAll('[data-story-rating="engagement"] .star-rating.active').length;
-        const accuracy = row.querySelectorAll('[data-story-rating="accuracy"] .star-rating.active').length;
+        const understanding = row.querySelectorAll('[data-story-rating="understanding"] .star-rating.active').length;
         const lengthBtn = row.querySelector('[data-story-length] .length-btn.active');
         const length = lengthBtn ? lengthBtn.getAttribute("data-val") : "";
         const comments = row.querySelector(".story-comment")?.value || "";
         
-        draft.stories[id] = { quality, engagement, accuracy, length, comments };
+        draft.stories[id] = { overall, production, engagement, understanding, length, comments };
     });
 
     draft.presenters = {};
@@ -1233,9 +1248,10 @@ function loadDraft() {
                 const row = document.querySelector(`.survey-story-row[data-story-id="${id}"]`);
                 if (row) {
                     const storyDraft = draft.stories[id];
-                    restoreStarsInRow(row.querySelector('[data-story-rating="quality"]'), storyDraft.quality);
-                    restoreStarsInRow(row.querySelector('[data-story-rating="engagement"]'), storyDraft.engagement);
-                    restoreStarsInRow(row.querySelector('[data-story-rating="accuracy"]'), storyDraft.accuracy);
+                    restoreStarsInRow(row.querySelector('[data-story-rating="overall"]'), storyDraft.overall !== undefined ? storyDraft.overall : (storyDraft.quality || 0));
+                    restoreStarsInRow(row.querySelector('[data-story-rating="production"]'), storyDraft.production || 0);
+                    restoreStarsInRow(row.querySelector('[data-story-rating="engagement"]'), storyDraft.engagement || 0);
+                    restoreStarsInRow(row.querySelector('[data-story-rating="understanding"]'), storyDraft.understanding !== undefined ? storyDraft.understanding : (storyDraft.accuracy || 0));
                     if (storyDraft.length) {
                         const lenBtn = Array.from(row.querySelectorAll('[data-story-length] .length-btn')).find(b => b.getAttribute("data-val") === storyDraft.length);
                         if (lenBtn) lenBtn.classList.add("active");
@@ -1468,14 +1484,19 @@ function viewPastSurvey(dateStr) {
     
     if (appConfig.stories && appConfig.stories.length > 0) {
         appConfig.stories.forEach(story => {
-            const rating = response.stories[story.id] || { quality: 0, engagement: 0, accuracy: 0, length: 'N/A', comments: 'None' };
+            const rating = response.stories[story.id] || { overall: 0, production: 0, engagement: 0, understanding: 0, length: 'N/A', comments: 'None' };
+            const overallScore = rating.overall !== undefined ? rating.overall : (rating.quality || 0);
+            const productionScore = rating.production || 0;
+            const engagementScore = rating.engagement || 0;
+            const understandingScore = rating.understanding !== undefined ? rating.understanding : (rating.accuracy || 0);
             html += `
                 <div style="background: var(--bg-input); padding: 1.25rem; border-radius: 8px; margin-bottom: 1rem; border: 1px solid var(--border);">
                     <h5 style="font-weight:700; margin-bottom:0.5rem; color:var(--text-main);">${story.title}</h5>
-                    <div style="display:flex; gap:1.5rem; font-size:0.85rem; margin: 0.5rem 0; color:var(--text-muted);">
-                        <span>Quality: <strong>${rating.quality}★</strong></span>
-                        <span>Engagement: <strong>${rating.engagement}★</strong></span>
-                        <span>Accuracy: <strong>${rating.accuracy}★</strong></span>
+                    <div style="display:flex; flex-direction:column; gap:0.25rem; font-size:0.85rem; margin: 0.5rem 0; color:var(--text-muted);">
+                        <span>Overall Score: <strong>${overallScore}★</strong></span>
+                        <span>Production Quality: <strong>${productionScore}★</strong></span>
+                        <span>Engagement: <strong>${engagementScore}★</strong></span>
+                        <span>Understanding: <strong>${understandingScore}★</strong></span>
                         <span>Length: <strong>${rating.length}</strong></span>
                     </div>
                     <p style="font-size:0.9rem; margin-top:0.5rem; margin-bottom:0;"><em>Review:</em> ${rating.comments || 'None'}</p>
@@ -1680,7 +1701,7 @@ function renderAnalytics() {
 
         if (r.stories) {
             Object.values(r.stories).forEach(s => {
-                sumStoryQuality += s.quality || 0;
+                sumStoryQuality += s.overall !== undefined ? s.overall : (s.quality || 0);
                 storyCount++;
             });
         }
@@ -1743,16 +1764,17 @@ function renderStoriesAnalytics(responses = surveyResponses) {
 
     container.innerHTML = appConfig.stories.map(story => {
         // Calculate scores for this story
-        let sumQ = 0, sumE = 0, sumA = 0, count = 0;
+        let sumOverall = 0, sumProd = 0, sumEng = 0, sumUnd = 0, count = 0;
         let short = 0, right = 0, long = 0;
         const comments = [];
 
         responses.forEach(r => {
             if (r.stories && r.stories[story.id]) {
                 const s = r.stories[story.id];
-                sumQ += s.quality || 0;
-                sumE += s.engagement || 0;
-                sumA += s.accuracy || 0;
+                sumOverall += s.overall !== undefined ? s.overall : (s.quality || 0);
+                sumProd += s.production || 0;
+                sumEng += s.engagement || 0;
+                sumUnd += s.understanding !== undefined ? s.understanding : (s.accuracy || 0);
                 count++;
 
                 if (s.length === "Too Short") short++;
@@ -1763,9 +1785,10 @@ function renderStoriesAnalytics(responses = surveyResponses) {
             }
         });
 
-        const avgQ = count > 0 ? (sumQ / count).toFixed(1) : "0.0";
-        const avgE = count > 0 ? (sumE / count).toFixed(1) : "0.0";
-        const avgA = count > 0 ? (sumA / count).toFixed(1) : "0.0";
+        const avgOverall = count > 0 ? (sumOverall / count).toFixed(1) : "0.0";
+        const avgProd = count > 0 ? (sumProd / count).toFixed(1) : "0.0";
+        const avgEng = count > 0 ? (sumEng / count).toFixed(1) : "0.0";
+        const avgUnd = count > 0 ? (sumUnd / count).toFixed(1) : "0.0";
 
         return `
             <div style="border-bottom: 1px solid var(--border); padding: 1.5rem 0; display: grid; grid-template-columns: 1fr; gap: 1.5rem;">
@@ -1777,24 +1800,28 @@ function renderStoriesAnalytics(responses = surveyResponses) {
                     </div>
                 </div>
                 
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem;">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 1rem;">
                     <div class="stat-card" style="padding: 0.75rem;">
-                        <div class="stat-value" style="font-size: 1.5rem;">${avgQ}</div>
-                        <div class="stat-label" style="font-size: 0.8rem;">Quality</div>
+                        <div class="stat-value" style="font-size: 1.3rem;">${avgOverall}</div>
+                        <div class="stat-label" style="font-size: 0.75rem;">Overall Score</div>
                     </div>
                     <div class="stat-card" style="padding: 0.75rem;">
-                        <div class="stat-value" style="font-size: 1.5rem;">${avgE}</div>
-                        <div class="stat-label" style="font-size: 0.8rem;">Engagement</div>
+                        <div class="stat-value" style="font-size: 1.3rem;">${avgProd}</div>
+                        <div class="stat-label" style="font-size: 0.75rem;">Production Quality</div>
                     </div>
                     <div class="stat-card" style="padding: 0.75rem;">
-                        <div class="stat-value" style="font-size: 1.5rem;">${avgA}</div>
-                        <div class="stat-label" style="font-size: 0.8rem;">Accuracy</div>
+                        <div class="stat-value" style="font-size: 1.3rem;">${avgEng}</div>
+                        <div class="stat-label" style="font-size: 0.75rem;">Engagement</div>
+                    </div>
+                    <div class="stat-card" style="padding: 0.75rem;">
+                        <div class="stat-value" style="font-size: 1.3rem;">${avgUnd}</div>
+                        <div class="stat-label" style="font-size: 0.75rem;">Understanding</div>
                     </div>
                     <div class="stat-card" style="padding: 0.75rem; text-align: left;">
-                        <div style="font-size: 0.8rem; font-weight:700; margin-bottom: 0.25rem;">Length Breakdown:</div>
-                        <div style="font-size:0.75rem; display: flex; justify-content: space-between;"><span>Short:</span><span>${short}</span></div>
-                        <div style="font-size:0.75rem; display: flex; justify-content: space-between;"><span>Right:</span><span>${right}</span></div>
-                        <div style="font-size:0.75rem; display: flex; justify-content: space-between;"><span>Long:</span><span>${long}</span></div>
+                        <div style="font-size: 0.75rem; font-weight:700; margin-bottom: 0.25rem;">Length Breakdown:</div>
+                        <div style="font-size:0.7rem; display: flex; justify-content: space-between;"><span>Short:</span><span>${short}</span></div>
+                        <div style="font-size:0.7rem; display: flex; justify-content: space-between;"><span>Right:</span><span>${right}</span></div>
+                        <div style="font-size:0.7rem; display: flex; justify-content: space-between;"><span>Long:</span><span>${long}</span></div>
                     </div>
                 </div>
 
