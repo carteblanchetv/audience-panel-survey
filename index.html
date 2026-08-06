@@ -43,7 +43,7 @@
                     <span style="font-weight: 700; background: linear-gradient(135deg, var(--text-main), var(--primary)); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Survey Portal</span>
                 </div>
                 
-                <div class="nav-tabs" style="margin-bottom: 2rem; justify-content: center; background: var(--bg-input); padding: 0.25rem; border-radius: 9999px;">
+                <div class="nav-tabs" id="login-tabs" style="margin-bottom: 2rem; justify-content: center; background: var(--bg-input); padding: 0.25rem; border-radius: 9999px; display: none;">
                     <button type="button" class="nav-btn active" id="login-tab-panelist" onclick="switchLoginTab('panelist')" style="width:50%; justify-content: center;">
                         <i class="fa-solid fa-user"></i> Panelist Sign-In
                     </button>
@@ -153,6 +153,51 @@
                 </button>
             </div>
         </section>
+
+        <!-- PANELIST DASHBOARD VIEW -->
+        <section id="dashboard-view" class="view-section" style="max-width: 900px; margin: 1rem auto;">
+            <div class="card" style="padding: 2.5rem 1.5rem; text-align: center;">
+                <h2 style="font-size: 1.8rem; font-weight: 800; margin-bottom: 0.5rem; background: linear-gradient(135deg, var(--text-main), var(--primary)); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Panelist Dashboard</h2>
+                <p id="dashboard-user-greeting" style="color: var(--text-muted); margin-bottom: 2.5rem; font-weight: 600;">Welcome, panelist!</p>
+                
+                <div style="display: grid; grid-template-columns: 1fr; gap: 2rem; text-align: left;">
+                    
+                    <!-- ACTIVE SURVEY CARD -->
+                    <div class="card" style="border: 1px solid var(--primary); background: rgba(0, 82, 204, 0.03); margin-bottom: 0; padding: 2rem;">
+                        <h3 style="display: flex; align-items: center; gap: 0.75rem; font-size: 1.3rem; margin-bottom: 1rem; color: var(--text-main);"><i class="fa-solid fa-square-check" style="color: var(--primary); font-size: 1.4rem;"></i> Active Feedback Survey</h3>
+                        <p style="color: var(--text-muted); font-size: 1.05rem; margin-bottom: 1.5rem;">
+                            Episode Date: <strong id="dashboard-episode-date" style="color: var(--primary); font-weight: 700;">Sunday...</strong>
+                        </p>
+                        <div id="dashboard-active-survey-actions" style="display: flex; gap: 1rem; flex-wrap: wrap;">
+                            <!-- Dynamically generated action buttons -->
+                        </div>
+                    </div>
+
+                    <!-- PAST SUBMISSIONS CARD -->
+                    <div class="card" style="margin-bottom: 0; padding: 2rem;">
+                        <h3 style="display: flex; align-items: center; gap: 0.75rem; font-size: 1.3rem; margin-bottom: 1rem; color: var(--text-main);"><i class="fa-solid fa-clock-rotate-left" style="color: var(--secondary); font-size: 1.4rem;"></i> Your Completed Surveys</h3>
+                        <p style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 1.5rem;">Click a past survey to review your responses and ratings.</p>
+                        <div id="dashboard-past-surveys-list" style="display: flex; flex-direction: column; gap: 1rem;">
+                            <!-- Dynamically populated list -->
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+        <!-- PAST SURVEY MODAL / READER -->
+        <div id="past-survey-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.85); z-index: 9999; align-items: center; justify-content: center; padding: 1.5rem; backdrop-filter: blur(10px);">
+            <div class="card" style="width: 100%; max-width: 750px; max-height: 85vh; overflow-y: auto; margin-bottom: 0; position: relative; padding: 2.5rem; border: 1px solid var(--border);">
+                <button type="button" onclick="closePastSurveyModal()" style="position: absolute; top: 1.25rem; right: 1.25rem; border: none; background: transparent; color: var(--text-muted); font-size: 1.8rem; cursor: pointer; transition: color 0.2s;" onmouseover="this.style.color='var(--danger)'" onmouseout="this.style.color='var(--text-muted)'">
+                    <i class="fa-solid fa-circle-xmark"></i>
+                </button>
+                <h2 id="past-modal-title" style="margin-bottom: 1.5rem; color: var(--primary); font-weight: 800; border-bottom: 2px solid var(--border); padding-bottom: 0.75rem;">Survey Responses</h2>
+                <div id="past-modal-content" style="display: flex; flex-direction: column; gap: 1.5rem; color: var(--text-main);">
+                    <!-- Dynamically Injected Read-Only Responses -->
+                </div>
+            </div>
+        </div>
 
         <!-- SURVEY PARTICIPANT VIEW -->
         <section id="survey-view" class="view-section">
@@ -458,16 +503,26 @@
                     </div>
 
                     <!-- NAVIGATION CONTROLS -->
-                    <div style="display: flex; justify-content: space-between; margin-top: 2rem; border-top: 1px solid var(--border); padding-top: 1.5rem;">
-                        <button type="button" class="btn btn-secondary" id="survey-prev-btn" onclick="surveyNavigate(-1)" style="visibility: hidden;">
-                            <i class="fa-solid fa-arrow-left"></i> Back
-                        </button>
-                        <button type="button" class="btn btn-primary" id="survey-next-btn" onclick="surveyNavigate(1)">
-                            Next <i class="fa-solid fa-arrow-right"></i>
-                        </button>
-                        <button type="submit" class="btn btn-success" id="survey-submit-btn" style="display: none;">
-                            Submit Survey <i class="fa-solid fa-paper-plane"></i>
-                        </button>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 2rem; border-top: 1px solid var(--border); padding-top: 1.5rem; gap: 0.5rem; flex-wrap: wrap;">
+                        <div style="display: flex; gap: 0.5rem;">
+                            <button type="button" class="btn btn-secondary" id="survey-prev-btn" onclick="surveyNavigate(-1)" style="visibility: hidden;">
+                                <i class="fa-solid fa-arrow-left"></i> Back
+                            </button>
+                            <button type="button" class="btn btn-secondary" id="survey-cancel-btn" onclick="cancelSurveyToDashboard()">
+                                <i class="fa-solid fa-circle-xmark"></i> Dashboard
+                            </button>
+                        </div>
+                        <div style="display: flex; gap: 0.5rem;">
+                            <button type="button" class="btn btn-secondary" id="survey-save-draft-btn" onclick="saveDraft(true)">
+                                <i class="fa-solid fa-floppy-disk"></i> Save Draft
+                            </button>
+                            <button type="button" class="btn btn-primary" id="survey-next-btn" onclick="surveyNavigate(1)">
+                                Next <i class="fa-solid fa-arrow-right"></i>
+                            </button>
+                            <button type="submit" class="btn btn-success" id="survey-submit-btn" style="display: none;">
+                                Submit Survey <i class="fa-solid fa-paper-plane"></i>
+                            </button>
+                        </div>
                     </div>
 
                 </form>
@@ -490,14 +545,41 @@
 
         <!-- ANALYTICS / VIEW RESULTS VIEW -->
         <section id="analytics-view" class="view-section">
+            
+            <!-- ANALYTICS FILTER TOOLBAR -->
+            <div class="card" style="margin-bottom: 1.5rem; padding: 1.25rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; border-left: 4px solid var(--secondary);">
+                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                    <i class="fa-solid fa-filter" style="color: var(--secondary); font-size: 1.2rem;"></i>
+                    <strong style="font-size: 1.1rem; color: var(--text-main);">Analytics Filter:</strong>
+                </div>
+                <div style="display: flex; gap: 0.75rem; align-items: center;">
+                    <div style="display: flex; flex-direction: column; gap: 0.25rem;">
+                        <label for="analytics-view-mode" style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600;">View Scope</label>
+                        <select id="analytics-view-mode" class="form-control" onchange="handleAnalyticsFilterChange()" style="padding: 0.4rem 1.5rem 0.4rem 0.8rem; font-size: 0.9rem; min-width: 160px; height: auto;">
+                            <option value="episode">Single Episode</option>
+                            <option value="month">Entire Month</option>
+                        </select>
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 0.25rem;" id="analytics-month-select-container">
+                        <label for="analytics-month-select" style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600;">Select Month</label>
+                        <select id="analytics-month-select" class="form-control" onchange="handleAnalyticsFilterChange()" style="padding: 0.4rem 1.5rem 0.4rem 0.8rem; font-size: 0.9rem; min-width: 160px; height: auto;">
+                            <!-- Injected dynamically in app.js -->
+                        </select>
+                    </div>
+                </div>
+            </div>
+
             <div class="stats-grid">
                 <div class="stat-card">
                     <div class="stat-value" id="stat-responses">0</div>
                     <div class="stat-label">Total Responses</div>
                 </div>
-                <div class="stat-card">
+                <div class="stat-card" style="display:flex; flex-direction:column; justify-content:center; align-items:center; min-height: 120px;">
                     <div class="stat-value" id="stat-overall">0.0</div>
-                    <div class="stat-label">Overall Rating (out of 5)</div>
+                    <div class="stat-label">Overall Rating</div>
+                    <div style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.4rem; font-weight: 600;" id="stat-overall-comparison">
+                        Episode: 0.0 ★ | Month: 0.0 ★
+                    </div>
                 </div>
                 <div class="stat-card">
                     <div class="stat-value" id="stat-likelihood">0.0</div>
@@ -587,7 +669,7 @@
     </main>
 
     <footer>
-        <p>&copy; 2026 Carte Blanche Production Panel Survey Dashboard</p>
+        <p>&copy; 2026 Carte Blanche Production Panel Survey Dashboard | <a href="#" id="admin-access-link" onclick="showAdminTab(event)" style="color: var(--text-muted); text-decoration: none; font-size: 0.85rem; opacity: 0.5;">Admin Access</a></p>
     </footer>
 
     <!-- Canvas Confetti Library for Premium Submit Celebration -->

@@ -14,6 +14,7 @@ let currentUser = null;
 let currentRole = null; // 'admin' or 'panelist'
 let approvedEmails = ['viewer@test.com', 'panelist@test.com', 'user@test.com'];
 const ADMIN_PASSCODE = "admin123";
+let isEditing = false;
 
 // Default Mock/Demo Data
 const MOCK_STORIES = [
@@ -163,7 +164,7 @@ function handlePanelistLogin(event) {
         sessionStorage.setItem("cb_role", currentRole);
         
         renderNavigation();
-        switchView('survey');
+        switchView('dashboard');
         alert(`Welcome back, ${emailInput}!`);
     } else {
         alert("Access Denied. Your email is not on the approved audience panelist list. Please contact the administrator.");
@@ -211,15 +212,35 @@ function checkSession() {
     const savedUser = sessionStorage.getItem("cb_user");
     const savedRole = sessionStorage.getItem("cb_role");
 
+    // Toggle Admin Login option based on URL parameters or active admin session
+    const urlParams = new URLSearchParams(window.location.search);
+    const loginTabs = document.getElementById("login-tabs");
+    if (loginTabs) {
+        if (urlParams.get('admin') === 'true' || savedRole === 'admin') {
+            loginTabs.style.display = "flex";
+        } else {
+            loginTabs.style.display = "none";
+        }
+    }
+
     if (savedUser && savedRole) {
         currentUser = savedUser;
         currentRole = savedRole;
         renderNavigation();
         renderApprovedPanelists();
-        switchView(currentRole === 'admin' ? 'admin' : 'survey');
+        switchView(currentRole === 'admin' ? 'admin' : 'dashboard');
     } else {
         handleLogout();
     }
+}
+
+function showAdminTab(event) {
+    if (event) event.preventDefault();
+    const loginTabs = document.getElementById("login-tabs");
+    if (loginTabs) {
+        loginTabs.style.display = "flex";
+    }
+    switchLoginTab('admin');
 }
 
 function renderNavigation() {
@@ -249,8 +270,8 @@ function renderNavigation() {
         `;
     } else {
         navTabs.innerHTML = `
-            <button class="nav-btn active" onclick="switchView('survey')">
-                <i class="fa-solid fa-square-check"></i> Take Survey
+            <button class="nav-btn active" onclick="switchView('dashboard')">
+                <i class="fa-solid fa-house-user"></i> Dashboard
             </button>
         `;
     }
@@ -382,12 +403,12 @@ function switchView(viewName) {
         return;
     }
     if (currentUser && viewName === 'login') {
-        switchView(currentRole === 'admin' ? 'admin' : 'survey');
+        switchView(currentRole === 'admin' ? 'admin' : 'dashboard');
         return;
     }
     if (currentRole !== 'admin' && (viewName === 'admin' || viewName === 'analytics')) {
         alert("Access Denied. Only administrators can access this view.");
-        switchView('survey');
+        switchView('dashboard');
         return;
     }
 
@@ -403,7 +424,9 @@ function switchView(viewName) {
     );
     if (navBtn) navBtn.classList.add("active");
 
-    if (viewName === "survey") {
+    if (viewName === "dashboard") {
+        renderDashboard();
+    } else if (viewName === "survey") {
         renderSurveyForms();
     } else if (viewName === "analytics") {
         renderAnalytics();
@@ -1014,7 +1037,23 @@ function handleSurveySubmit(event) {
         storySuggestions: document.getElementById("story-suggestions").value
     };
 
-    surveyResponses.push(response);
+    if (isEditing) {
+        const idx = surveyResponses.findIndex(r => r.email === currentUser && r.date === appConfig.date);
+        if (idx !== -1) {
+            surveyResponses[idx] = response;
+        } else {
+            surveyResponses.push(response);
+        }
+        isEditing = false;
+    } else {
+        const exists = surveyResponses.some(r => r.email === currentUser && r.date === appConfig.date);
+        if (exists) {
+            alert("You have already submitted a survey for this episode.");
+            return;
+        }
+        surveyResponses.push(response);
+    }
+    deleteDraft();
     saveToLocalStorage();
 
     // Success state
@@ -1029,6 +1068,473 @@ function handleSurveySubmit(event) {
             origin: { y: 0.6 }
         });
     }
+}
+
+// Friday Editing Window Check
+function isEditingAllowed(episodeDateStr) {
+    if (!episodeDateStr) return false;
+    const epDate = new Date(episodeDateStr); // Sunday date
+    // Deadline is Friday after the Sunday broadcast (Sunday + 5 days)
+    const deadline = new Date(epDate.getTime() + 5 * 24 * 60 * 60 * 1000);
+    deadline.setHours(23, 59, 59, 999); // Friday 23:59:59
+    
+    return new Date() <= deadline;
+}
+
+// Survey Draft Management
+function saveDraft(showAlert = false) {
+    if (!currentUser || currentRole !== 'panelist') return;
+    
+    const draft = {
+        step: activeSurveyStep,
+        name: document.getElementById("panelist-name")?.value || "",
+        surname: document.getElementById("panelist-surname")?.value || "",
+        overallRating: document.getElementById("overall-rating")?.value || "",
+        nextWeekLikelihood: document.getElementById("next-week-likelihood")?.value || "",
+        expectationCompare: document.getElementById("expectation-compare")?.value || "",
+        introEffective: document.getElementById("intro-effective")?.value || "",
+        introComments: document.getElementById("intro-comments")?.value || "",
+        studioClarity: document.getElementById("studio-clarity")?.value || "",
+        studioAnchor: document.getElementById("studio-anchor")?.value || "",
+        studioTransition: document.getElementById("studio-transition")?.value || "",
+        studioFeel: document.getElementById("studio-feel")?.value || "",
+        studioComments: document.getElementById("studio-comments")?.value || "",
+        
+        storyMix: document.getElementById("story-mix")?.value || "",
+        runningOrder: document.getElementById("running-order")?.value || "",
+        runningOrderExplain: document.getElementById("running-order-explain")?.value || "",
+        prodCamera: document.getElementById("prod-camera")?.value || "",
+        prodGraphics: document.getElementById("prod-graphics")?.value || "",
+        prodAudio: document.getElementById("prod-audio")?.value || "",
+        prodPacing: document.getElementById("prod-pacing")?.value || "",
+        viewHabit: document.getElementById("view-habit")?.value || "",
+        enjoyMost: document.getElementById("enjoy-most")?.value || "",
+        changeImprove: document.getElementById("change-improve")?.value || "",
+        elseFeedback: document.getElementById("else-feedback")?.value || "",
+        storySuggestions: document.getElementById("story-suggestions")?.value || ""
+    };
+    
+    draft.stories = {};
+    document.querySelectorAll(".survey-story-row").forEach(row => {
+        const id = row.getAttribute("data-story-id");
+        const quality = row.querySelectorAll('[data-story-rating="quality"] .star-rating.active').length;
+        const engagement = row.querySelectorAll('[data-story-rating="engagement"] .star-rating.active').length;
+        const accuracy = row.querySelectorAll('[data-story-rating="accuracy"] .star-rating.active').length;
+        const lengthBtn = row.querySelector('[data-story-length] .length-btn.active');
+        const length = lengthBtn ? lengthBtn.getAttribute("data-val") : "";
+        const comments = row.querySelector(".story-comment")?.value || "";
+        
+        draft.stories[id] = { quality, engagement, accuracy, length, comments };
+    });
+
+    draft.presenters = {};
+    document.querySelectorAll(".survey-presenter-row").forEach(row => {
+        const id = row.getAttribute("data-pres-id");
+        const rating = row.querySelectorAll('[data-pres-rating] .star-rating.active').length;
+        const comment = row.querySelector(".pres-comment")?.value || "";
+        
+        draft.presenters[id] = { rating, comment };
+    });
+
+    draft.storyTypes = [];
+    document.querySelectorAll("#story-types-checkboxes .tag-checkbox.active").forEach(tag => {
+        draft.storyTypes.push(tag.getAttribute("data-val"));
+    });
+
+    localStorage.setItem(`cb_draft_${currentUser}_${appConfig.date}`, JSON.stringify(draft));
+    
+    if (showAlert) {
+        alert("Survey draft saved successfully!");
+    }
+}
+
+function loadDraft() {
+    const saved = localStorage.getItem(`cb_draft_${currentUser}_${appConfig.date}`);
+    if (!saved) return false;
+    
+    try {
+        const draft = JSON.parse(saved);
+        
+        if (document.getElementById("panelist-name")) document.getElementById("panelist-name").value = draft.name;
+        if (document.getElementById("panelist-surname")) document.getElementById("panelist-surname").value = draft.surname;
+        if (document.getElementById("overall-rating")) document.getElementById("overall-rating").value = draft.overallRating;
+        if (document.getElementById("next-week-likelihood")) document.getElementById("next-week-likelihood").value = draft.nextWeekLikelihood;
+        if (document.getElementById("expectation-compare")) document.getElementById("expectation-compare").value = draft.expectationCompare;
+        if (document.getElementById("intro-effective")) document.getElementById("intro-effective").value = draft.introEffective;
+        if (document.getElementById("intro-comments")) document.getElementById("intro-comments").value = draft.introComments;
+        if (document.getElementById("studio-clarity")) document.getElementById("studio-clarity").value = draft.studioClarity;
+        if (document.getElementById("studio-anchor")) document.getElementById("studio-anchor").value = draft.studioAnchor;
+        if (document.getElementById("studio-transition")) document.getElementById("studio-transition").value = draft.studioTransition;
+        if (document.getElementById("studio-feel")) document.getElementById("studio-feel").value = draft.studioFeel;
+        if (document.getElementById("studio-comments")) document.getElementById("studio-comments").value = draft.studioComments;
+        
+        if (document.getElementById("story-mix")) document.getElementById("story-mix").value = draft.storyMix;
+        if (document.getElementById("running-order")) document.getElementById("running-order").value = draft.runningOrder;
+        if (document.getElementById("running-order-explain")) document.getElementById("running-order-explain").value = draft.runningOrderExplain;
+        if (document.getElementById("prod-camera")) document.getElementById("prod-camera").value = draft.prodCamera;
+        if (document.getElementById("prod-graphics")) document.getElementById("prod-graphics").value = draft.prodGraphics;
+        if (document.getElementById("prod-audio")) document.getElementById("prod-audio").value = draft.prodAudio;
+        if (document.getElementById("prod-pacing")) document.getElementById("prod-pacing").value = draft.prodPacing;
+        if (document.getElementById("view-habit")) document.getElementById("view-habit").value = draft.viewHabit;
+        if (document.getElementById("enjoy-most")) document.getElementById("enjoy-most").value = draft.enjoyMost;
+        if (document.getElementById("change-improve")) document.getElementById("change-improve").value = draft.changeImprove;
+        if (document.getElementById("else-feedback")) document.getElementById("else-feedback").value = draft.elseFeedback;
+        if (document.getElementById("story-suggestions")) document.getElementById("story-suggestions").value = draft.storySuggestions;
+        
+        restoreStars("overall-rating", draft.overallRating);
+        restoreStars("intro-effective", draft.introEffective);
+        restoreStars("studio-clarity", draft.studioClarity);
+        restoreStars("studio-anchor", draft.studioAnchor);
+        restoreStars("studio-transition", draft.studioTransition);
+        restoreStars("studio-feel", draft.studioFeel);
+        restoreStars("prod-camera", draft.prodCamera);
+        restoreStars("prod-graphics", draft.prodGraphics);
+        restoreStars("prod-audio", draft.prodAudio);
+        restoreStars("prod-pacing", draft.prodPacing);
+        
+        if (draft.nextWeekLikelihood) {
+            const btn = Array.from(document.querySelectorAll(".scale-btn")).find(b => b.textContent === draft.nextWeekLikelihood.toString());
+            if (btn) btn.classList.add("active");
+        }
+
+        if (draft.expectationCompare) {
+            const btn = Array.from(document.querySelectorAll(".choice-box")).find(b => b.getAttribute("data-val") === draft.expectationCompare);
+            if (btn) btn.classList.add("active");
+        }
+
+        if (draft.storyMix) {
+            const parent = document.getElementById("story-mix").parentElement;
+            const btn = Array.from(parent.querySelectorAll(".choice-box")).find(b => b.getAttribute("data-val") === draft.storyMix);
+            if (btn) btn.classList.add("active");
+        }
+        if (draft.runningOrder) {
+            const parent = document.getElementById("running-order").parentElement;
+            const btn = Array.from(parent.querySelectorAll(".choice-box")).find(b => b.getAttribute("data-val") === draft.runningOrder);
+            if (btn) btn.classList.add("active");
+            if (draft.runningOrder.includes("Mostly") || draft.runningOrder.includes("No")) {
+                document.getElementById("running-order-explain-group").style.display = "block";
+            }
+        }
+        if (draft.viewHabit) {
+            const parent = document.getElementById("view-habit").parentElement;
+            const btn = Array.from(parent.querySelectorAll(".choice-box")).find(b => b.getAttribute("data-val") === draft.viewHabit);
+            if (btn) btn.classList.add("active");
+        }
+
+        if (draft.storyTypes) {
+            draft.storyTypes.forEach(val => {
+                const tag = Array.from(document.querySelectorAll("#story-types-checkboxes .tag-checkbox")).find(t => t.getAttribute("data-val") === val);
+                if (tag) tag.classList.add("active");
+            });
+        }
+
+        if (draft.stories) {
+            Object.keys(draft.stories).forEach(id => {
+                const row = document.querySelector(`.survey-story-row[data-story-id="${id}"]`);
+                if (row) {
+                    const storyDraft = draft.stories[id];
+                    restoreStarsInRow(row.querySelector('[data-story-rating="quality"]'), storyDraft.quality);
+                    restoreStarsInRow(row.querySelector('[data-story-rating="engagement"]'), storyDraft.engagement);
+                    restoreStarsInRow(row.querySelector('[data-story-rating="accuracy"]'), storyDraft.accuracy);
+                    if (storyDraft.length) {
+                        const lenBtn = Array.from(row.querySelectorAll('[data-story-length] .length-btn')).find(b => b.getAttribute("data-val") === storyDraft.length);
+                        if (lenBtn) lenBtn.classList.add("active");
+                    }
+                    if (row.querySelector(".story-comment")) row.querySelector(".story-comment").value = storyDraft.comments;
+                }
+            });
+        }
+
+        if (draft.presenters) {
+            Object.keys(draft.presenters).forEach(id => {
+                const row = document.querySelector(`.survey-presenter-row[data-pres-id="${id}"]`);
+                if (row) {
+                    const presDraft = draft.presenters[id];
+                    restoreStarsInRow(row.querySelector('[data-pres-rating]'), presDraft.rating);
+                    if (row.querySelector(".pres-comment")) row.querySelector(".pres-comment").value = presDraft.comment;
+                }
+            });
+        }
+
+        activeSurveyStep = draft.step || 1;
+        document.querySelectorAll(".survey-step").forEach(step => step.classList.remove("active"));
+        const stepDiv = document.querySelector(`.survey-step[data-step="${activeSurveyStep}"]`);
+        if (stepDiv) stepDiv.classList.add("active");
+        
+        document.getElementById("survey-prev-btn").style.visibility = activeSurveyStep === 1 ? "hidden" : "visible";
+        const progressPercent = ((activeSurveyStep - 1) / (TOTAL_SURVEY_STEPS - 1)) * 100;
+        document.getElementById("survey-progress-fill").style.width = `${progressPercent}%`;
+
+        if (activeSurveyStep === TOTAL_SURVEY_STEPS) {
+            document.getElementById("survey-next-btn").style.display = "none";
+            document.getElementById("survey-submit-btn").style.display = "inline-flex";
+        } else {
+            document.getElementById("survey-next-btn").style.display = "inline-flex";
+            document.getElementById("survey-submit-btn").style.display = "none";
+        }
+
+        return true;
+    } catch(err) {
+        console.error("Failed to load draft:", err);
+        return false;
+    }
+}
+
+function restoreStars(inputId, ratingVal) {
+    if (!ratingVal) return;
+    const parent = document.getElementById(inputId)?.parentElement;
+    if (!parent) return;
+    const stars = parent.querySelectorAll(".stars-container .star-rating");
+    stars.forEach(star => {
+        if (parseInt(star.getAttribute("data-val")) <= parseInt(ratingVal)) {
+            star.classList.add("active");
+        }
+    });
+}
+
+function restoreStarsInRow(parentDiv, ratingVal) {
+    if (!ratingVal || !parentDiv) return;
+    const stars = parentDiv.querySelectorAll(".star-rating");
+    stars.forEach(star => {
+        if (parseInt(star.getAttribute("data-val")) <= parseInt(ratingVal)) {
+            star.classList.add("active");
+        }
+    });
+}
+
+function deleteDraft() {
+    localStorage.removeItem(`cb_draft_${currentUser}_${appConfig.date}`);
+}
+
+// Dashboard & Modal Renderers
+function renderDashboard() {
+    if (!currentUser || currentRole !== 'panelist') return;
+
+    document.getElementById("dashboard-user-greeting").textContent = `Welcome back to your dashboard, ${currentUser}!`;
+    document.getElementById("dashboard-episode-date").textContent = appConfig.date || "No episode published yet";
+
+    const actionsContainer = document.getElementById("dashboard-active-survey-actions");
+    const pastContainer = document.getElementById("dashboard-past-surveys-list");
+
+    actionsContainer.innerHTML = "";
+    pastContainer.innerHTML = "";
+
+    const existingSubmission = surveyResponses.find(r => r.email === currentUser && r.date === appConfig.date);
+    const draft = localStorage.getItem(`cb_draft_${currentUser}_${appConfig.date}`);
+
+    if (existingSubmission) {
+        const editable = isEditingAllowed(appConfig.date);
+        if (editable) {
+            actionsContainer.innerHTML = `
+                <div style="display:flex; flex-direction:column; gap:0.5rem; width:100%;">
+                    <p style="color: var(--success); font-weight:600;"><i class="fa-solid fa-circle-check"></i> You have submitted your feedback for this episode.</p>
+                    <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+                        <button type="button" class="btn btn-primary" onclick="startEditingSurvey()">
+                            <i class="fa-solid fa-pen-to-square"></i> Edit Your Submission
+                        </button>
+                        <button type="button" class="btn btn-secondary" onclick="viewPastSurvey('${appConfig.date}')">
+                            <i class="fa-solid fa-eye"></i> View Your Responses
+                        </button>
+                    </div>
+                    <small style="color:var(--text-muted);">Note: You can edit your submission up until Friday 23:59 of this week.</small>
+                </div>
+            `;
+        } else {
+            actionsContainer.innerHTML = `
+                <div style="display:flex; flex-direction:column; gap:0.5rem; width:100%;">
+                    <p style="color: var(--text-muted); font-weight:600;"><i class="fa-solid fa-lock"></i> Feedback submitted. Editing closed on Friday.</p>
+                    <button type="button" class="btn btn-secondary" onclick="viewPastSurvey('${appConfig.date}')" style="align-self: flex-start;">
+                        <i class="fa-solid fa-eye"></i> View Your Responses
+                    </button>
+                </div>
+            `;
+        }
+    } else if (draft) {
+        actionsContainer.innerHTML = `
+            <div style="display:flex; flex-direction:column; gap:0.5rem; width:100%;">
+                <p style="color: var(--accent); font-weight:600;"><i class="fa-solid fa-floppy-disk"></i> You have a draft in progress for this survey.</p>
+                <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-primary" onclick="resumeDraftSurvey()">
+                        <i class="fa-solid fa-play"></i> Resume Draft Survey
+                    </button>
+                    <button type="button" class="btn btn-secondary" onclick="startFreshSurvey()">
+                        <i class="fa-solid fa-trash-can"></i> Start Fresh
+                    </button>
+                </div>
+            </div>
+        `;
+    } else {
+        if (appConfig.date) {
+            actionsContainer.innerHTML = `
+                <button type="button" class="btn btn-primary" onclick="startSurveyWizard()">
+                    <i class="fa-solid fa-play"></i> Start Survey
+                </button>
+            `;
+        } else {
+            actionsContainer.innerHTML = `<p style="color: var(--text-muted);">No active survey is published at this time.</p>`;
+        }
+    }
+
+    const userPast = surveyResponses.filter(r => r.email === currentUser);
+    if (userPast.length === 0) {
+        pastContainer.innerHTML = `<p style="color:var(--text-muted); font-size:0.9rem;">You have not completed any surveys yet.</p>`;
+    } else {
+        pastContainer.innerHTML = userPast.map(resp => `
+            <div class="card" style="display:flex; justify-content:space-between; align-items:center; background:var(--bg-card); border: 1px solid var(--border); border-radius:8px; padding:1rem; margin-bottom:0;">
+                <div>
+                    <strong style="color:var(--primary); font-size:1.05rem;">Episode: ${resp.date}</strong>
+                    <div style="font-size:0.85rem; color:var(--text-muted); margin-top:0.25rem;">
+                        Score Given: ${resp.overallRating}★ | Submitted by: ${resp.name} ${resp.surname}
+                    </div>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="viewPastSurvey('${resp.date}')" style="padding:0.4rem 0.8rem; font-size:0.85rem;">
+                    <i class="fa-solid fa-eye"></i> View
+                </button>
+            </div>
+        `).join("");
+    }
+}
+
+function startSurveyWizard() {
+    isEditing = false;
+    restartSurvey();
+    switchView('survey');
+}
+
+function resumeDraftSurvey() {
+    isEditing = false;
+    restartSurvey();
+    loadDraft();
+    switchView('survey');
+}
+
+function startFreshSurvey() {
+    if (confirm("Are you sure you want to discard your draft and start fresh?")) {
+        deleteDraft();
+        startSurveyWizard();
+    }
+}
+
+function startEditingSurvey() {
+    isEditing = true;
+    restartSurvey();
+    const response = surveyResponses.find(r => r.email === currentUser && r.date === appConfig.date);
+    if (response) {
+        localStorage.setItem(`cb_draft_${currentUser}_${appConfig.date}`, JSON.stringify(response));
+        loadDraft();
+        deleteDraft();
+    }
+    switchView('survey');
+}
+
+function cancelSurveyToDashboard() {
+    if (confirm("Any unsaved changes will be lost. Return to Dashboard?")) {
+        switchView('dashboard');
+    }
+}
+
+function viewPastSurvey(dateStr) {
+    const response = surveyResponses.find(r => r.email === currentUser && r.date === dateStr);
+    if (!response) return;
+
+    document.getElementById("past-modal-title").textContent = `Responses for Episode: ${dateStr}`;
+    
+    let html = `
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem; border-bottom:1px solid var(--border); padding-bottom:1.5rem;">
+            <div><strong>Panelist Name:</strong> ${response.name} ${response.surname}</div>
+            <div><strong>Overall Rating:</strong> ${response.overallRating} / 5 ★</div>
+            <div><strong>Next Week Likelihood:</strong> ${response.nextWeekLikelihood} / 10</div>
+            <div><strong>Expectation Match:</strong> ${response.expectationCompare}</div>
+        </div>
+        
+        <div>
+            <h4 style="color: var(--secondary); margin-bottom: 0.5rem; font-weight:700;">Intro & Studio Presentation</h4>
+            <p><strong>Intro Effectiveness:</strong> ${response.introEffective} / 5 ★</p>
+            <p><em>Comments:</em> ${response.introComments || 'None'}</p>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:0.75rem; margin-top:0.75rem; background: var(--bg-input); padding: 0.75rem; border-radius: 8px;">
+                <div>Clarity: <strong>${response.studioClarity} ★</strong></div>
+                <div>Anchor Delivery: <strong>${response.studioAnchor} ★</strong></div>
+                <div>Transitions: <strong>${response.studioTransition} ★</strong></div>
+                <div>Overall Look/Feel: <strong>${response.studioFeel} ★</strong></div>
+            </div>
+            <p style="margin-top:0.75rem;"><em>Studio comments:</em> ${response.studioComments || 'None'}</p>
+        </div>
+    `;
+
+    html += `
+        <div style="border-top:1px solid var(--border); padding-top:1.5rem;">
+            <h4 style="color: var(--secondary); margin-bottom: 1rem; font-weight:700;">Story Reviews</h4>
+    `;
+    
+    if (appConfig.stories && appConfig.stories.length > 0) {
+        appConfig.stories.forEach(story => {
+            const rating = response.stories[story.id] || { quality: 0, engagement: 0, accuracy: 0, length: 'N/A', comments: 'None' };
+            html += `
+                <div style="background: var(--bg-input); padding: 1.25rem; border-radius: 8px; margin-bottom: 1rem; border: 1px solid var(--border);">
+                    <h5 style="font-weight:700; margin-bottom:0.5rem; color:var(--text-main);">${story.title}</h5>
+                    <div style="display:flex; gap:1.5rem; font-size:0.85rem; margin: 0.5rem 0; color:var(--text-muted);">
+                        <span>Quality: <strong>${rating.quality}★</strong></span>
+                        <span>Engagement: <strong>${rating.engagement}★</strong></span>
+                        <span>Accuracy: <strong>${rating.accuracy}★</strong></span>
+                        <span>Length: <strong>${rating.length}</strong></span>
+                    </div>
+                    <p style="font-size:0.9rem; margin-top:0.5rem; margin-bottom:0;"><em>Review:</em> ${rating.comments || 'None'}</p>
+                </div>
+            `;
+        });
+    } else {
+        html += `<p style="color:var(--text-muted);">No stories found for this episode.</p>`;
+    }
+    html += `</div>`;
+
+    html += `
+        <div style="border-top:1px solid var(--border); padding-top:1.5rem;">
+            <h4 style="color: var(--secondary); margin-bottom: 1rem; font-weight:700;">Presenter Ratings</h4>
+    `;
+    
+    if (appConfig.presenters && appConfig.presenters.length > 0) {
+        appConfig.presenters.forEach(pres => {
+            const rating = response.presenters[pres.id] || { rating: 0, comment: 'None' };
+            html += `
+                <div style="display:flex; align-items:center; gap:1.25rem; background: var(--bg-input); padding: 1rem; border-radius: 8px; margin-bottom: 0.75rem; border: 1px solid var(--border);">
+                    <img src="${pres.avatar}" style="width:55px; height:55px; border-radius:50%; border:2px solid var(--primary); object-fit:cover;">
+                    <div style="flex-grow:1;">
+                        <h5 style="margin-bottom:0.25rem; font-weight:700; color:var(--text-main);">${pres.name}</h5>
+                        <p style="margin-bottom:0; font-size:0.9rem;">Rating: <strong>${rating.rating}★</strong> | <em>Feedback:</em> ${rating.comment || 'None'}</p>
+                    </div>
+                </div>
+            `;
+        });
+    } else {
+        html += `<p style="color:var(--text-muted);">No presenters found for this episode.</p>`;
+    }
+    html += `</div>`;
+
+    html += `
+        <div style="border-top:1px solid var(--border); padding-top:1.5rem; margin-bottom: 1rem;">
+            <h4 style="color: var(--secondary); margin-bottom: 0.5rem; font-weight:700;">Production & Final Thoughts</h4>
+            <p><strong>Story Mix Rating:</strong> ${response.storyMix} / 5</p>
+            <p><strong>Running Order Flow:</strong> ${response.runningOrder}</p>
+            ${response.runningOrderExplain ? `<p><em>Running Order Explanation:</em> ${response.runningOrderExplain}</p>` : ''}
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:0.75rem; margin-top:0.75rem; background: var(--bg-input); padding: 0.75rem; border-radius: 8px;">
+                <div>Camera Work: <strong>${response.prodCamera} ★</strong></div>
+                <div>Graphics: <strong>${response.prodGraphics} ★</strong></div>
+                <div>Audio: <strong>${response.prodAudio} ★</strong></div>
+                <div>Pacing: <strong>${response.prodPacing} ★</strong></div>
+            </div>
+            <p style="margin-top:1rem;"><strong>Watch Habit:</strong> ${response.viewHabit}</p>
+            <p><strong>Enjoyed Most:</strong> ${response.enjoyMost || 'None'}</p>
+            <p><strong>Improvement Suggestions:</strong> ${response.changeImprove || 'None'}</p>
+            <p><strong>Suggestions/Topics to Investigate:</strong> ${response.storySuggestions || 'None'}</p>
+        </div>
+    `;
+
+    document.getElementById("past-modal-content").innerHTML = html;
+    document.getElementById("past-survey-modal").style.display = "flex";
+}
+
+function closePastSurveyModal() {
+    document.getElementById("past-survey-modal").style.display = "none";
 }
 
 function restartSurvey() {
@@ -1053,9 +1559,93 @@ function restartSurvey() {
 
 
 // Analytics Calculations & Rendering
+function populateAnalyticsMonths() {
+    const monthSelect = document.getElementById("analytics-month-select");
+    if (!monthSelect) return;
+    
+    const previousVal = monthSelect.value;
+    monthSelect.innerHTML = "";
+    
+    const months = [];
+    surveyResponses.forEach(r => {
+        if (!r.date) return;
+        const monthKey = r.date.substring(0, 7); // "YYYY-MM"
+        const d = new Date(r.date);
+        if (isNaN(d.getTime())) return;
+        const label = d.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+        if (!months.some(m => m.key === monthKey)) {
+            months.push({ key: monthKey, label });
+        }
+    });
+
+    months.sort((a, b) => b.key.localeCompare(a.key));
+
+    if (months.length === 0) {
+        monthSelect.innerHTML = `<option value="">No Data Available</option>`;
+        return;
+    }
+
+    monthSelect.innerHTML = months.map(m => `<option value="${m.key}">${m.label}</option>`).join("");
+    if (previousVal && months.some(m => m.key === previousVal)) {
+        monthSelect.value = previousVal;
+    }
+}
+
+function handleAnalyticsFilterChange() {
+    const viewMode = document.getElementById("analytics-view-mode").value;
+    const monthContainer = document.getElementById("analytics-month-select-container");
+    
+    if (viewMode === 'month') {
+        monthContainer.style.display = "flex";
+    } else {
+        monthContainer.style.display = "none";
+    }
+    
+    renderAnalytics();
+}
+
 function renderAnalytics() {
-    const total = surveyResponses.length;
+    populateAnalyticsMonths();
+
+    const viewMode = document.getElementById("analytics-view-mode")?.value || "episode";
+    const selectedMonth = document.getElementById("analytics-month-select")?.value || "";
+
+    // Filtered responses based on selected scope
+    let activeDataset = [];
+    if (viewMode === 'episode') {
+        activeDataset = surveyResponses.filter(r => r.date === appConfig.date);
+    } else {
+        activeDataset = surveyResponses.filter(r => r.date && r.date.startsWith(selectedMonth));
+    }
+
+    const total = activeDataset.length;
     document.getElementById("stat-responses").textContent = total;
+
+    // Calculate Comparative Averages (Episode vs Monthly)
+    let episodeResponses = surveyResponses.filter(r => r.date === appConfig.date);
+    let episodeAvg = 0;
+    if (episodeResponses.length > 0) {
+        let sumEp = episodeResponses.reduce((acc, curr) => acc + (curr.overallRating || 0), 0);
+        episodeAvg = sumEp / episodeResponses.length;
+    }
+
+    // Determine target month key for comparison
+    const targetMonthKey = viewMode === 'month' ? selectedMonth : (appConfig.date ? appConfig.date.substring(0, 7) : "");
+    let monthlyResponses = surveyResponses.filter(r => r.date && r.date.startsWith(targetMonthKey));
+    let monthlyAvg = 0;
+    if (monthlyResponses.length > 0) {
+        let sumM = monthlyResponses.reduce((acc, curr) => acc + (curr.overallRating || 0), 0);
+        monthlyAvg = sumM / monthlyResponses.length;
+    }
+
+    // Update Comparison Sub-label
+    const comparisonLabel = document.getElementById("stat-overall-comparison");
+    if (comparisonLabel) {
+        comparisonLabel.innerHTML = `
+            Episode: <strong>${episodeAvg > 0 ? episodeAvg.toFixed(1) : '0.0'} ★</strong> | 
+            Month: <strong>${monthlyAvg > 0 ? monthlyAvg.toFixed(1) : '0.0'} ★</strong>
+        `;
+    }
 
     if (total === 0) {
         document.getElementById("stat-overall").textContent = "0.0";
@@ -1065,7 +1655,7 @@ function renderAnalytics() {
         return;
     }
 
-    // Averages
+    // Calculate averages for the active dataset
     let sumOverall = 0;
     let sumLikelihood = 0;
     let sumStoryQuality = 0;
@@ -1074,7 +1664,7 @@ function renderAnalytics() {
     let sumClarity = 0, sumAnchor = 0, sumTransition = 0, sumFeel = 0;
     let sumCamera = 0, sumGraphics = 0, sumAudio = 0, sumPacing = 0;
 
-    surveyResponses.forEach(r => {
+    activeDataset.forEach(r => {
         sumOverall += r.overallRating || 0;
         sumLikelihood += r.nextWeekLikelihood || 0;
 
@@ -1088,7 +1678,6 @@ function renderAnalytics() {
         sumAudio += r.prodAudio || 0;
         sumPacing += r.prodPacing || 0;
 
-        // Stories
         if (r.stories) {
             Object.values(r.stories).forEach(s => {
                 sumStoryQuality += s.quality || 0;
@@ -1101,7 +1690,7 @@ function renderAnalytics() {
     document.getElementById("stat-likelihood").textContent = (sumLikelihood / total).toFixed(1);
     document.getElementById("stat-story-avg").textContent = storyCount > 0 ? (sumStoryQuality / storyCount).toFixed(1) : "0.0";
 
-    // Studio charts rendering
+    // Studio charts
     renderMeter("studio-metrics-chart", [
         { label: "Clarity of information", score: sumClarity / total },
         { label: "Anchor's delivery", score: sumAnchor / total },
@@ -1109,7 +1698,7 @@ function renderAnalytics() {
         { label: "Overall studio feel", score: sumFeel / total }
     ]);
 
-    // Production charts rendering
+    // Production charts
     renderMeter("production-metrics-chart", [
         { label: "Camera work & editing", score: sumCamera / total },
         { label: "Graphics & text", score: sumGraphics / total },
@@ -1117,14 +1706,10 @@ function renderAnalytics() {
         { label: "Pacing (overall feel)", score: sumPacing / total }
     ]);
 
-    // Story-by-story Analytics
-    renderStoriesAnalytics();
-
-    // Presenter Analytics
-    renderPresentersAnalytics();
-
-    // Qualitative comments
-    renderComments();
+    // Sub-renders with active dataset
+    renderStoriesAnalytics(activeDataset);
+    renderPresentersAnalytics(activeDataset);
+    renderComments(activeDataset);
 }
 
 function renderMeter(containerId, data) {
@@ -1149,7 +1734,7 @@ function renderMeter(containerId, data) {
     }).join("");
 }
 
-function renderStoriesAnalytics() {
+function renderStoriesAnalytics(responses = surveyResponses) {
     const container = document.getElementById("stories-analytics-container");
     if (!appConfig.stories || appConfig.stories.length === 0) {
         container.innerHTML = `<p style="color: var(--text-muted); text-align: center;">No stories available.</p>`;
@@ -1162,7 +1747,7 @@ function renderStoriesAnalytics() {
         let short = 0, right = 0, long = 0;
         const comments = [];
 
-        surveyResponses.forEach(r => {
+        responses.forEach(r => {
             if (r.stories && r.stories[story.id]) {
                 const s = r.stories[story.id];
                 sumQ += s.quality || 0;
@@ -1226,7 +1811,7 @@ function renderStoriesAnalytics() {
     }).join("");
 }
 
-function renderPresentersAnalytics() {
+function renderPresentersAnalytics(responses = surveyResponses) {
     const container = document.getElementById("presenters-analytics-container");
     if (!appConfig.presenters || appConfig.presenters.length === 0) {
         container.innerHTML = `<p style="color: var(--text-muted); text-align: center;">No presenters.</p>`;
@@ -1237,7 +1822,7 @@ function renderPresentersAnalytics() {
         let sumR = 0, count = 0;
         const explanations = [];
 
-        surveyResponses.forEach(r => {
+        responses.forEach(r => {
             if (r.presenters && r.presenters[pres.id]) {
                 const p = r.presenters[pres.id];
                 sumR += p.rating || 0;
@@ -1275,7 +1860,7 @@ function renderPresentersAnalytics() {
     }).join("");
 }
 
-function renderComments() {
+function renderComments(responses = surveyResponses) {
     const enjoyedList = document.getElementById("comments-enjoyed");
     const improveList = document.getElementById("comments-improve");
     const introList = document.getElementById("comments-intro");
@@ -1286,7 +1871,7 @@ function renderComments() {
     const introHtml = [];
     const suggestionsHtml = [];
 
-    surveyResponses.forEach((r, idx) => {
+    responses.forEach((r, idx) => {
         const author = r.name && r.surname ? `${r.name} ${r.surname}` : `Panelist #${idx + 1}`;
         if (r.enjoyMost && r.enjoyMost.trim()) {
             enjoyedHtml.push(`<div class="comment-item">${r.enjoyMost.trim()}<div class="comment-author">${author}</div></div>`);
