@@ -58,7 +58,7 @@ body {
     background-color: #060b13;
     display: flex;
     justify-content: center;
-    align-items: center;
+    align-items: flex-start;
     border-bottom: 1px solid var(--border);
 }
 
@@ -67,6 +67,7 @@ body {
     max-width: 1200px;
     height: auto;
     object-fit: cover;
+    object-position: top;
     display: block;
 }
 
