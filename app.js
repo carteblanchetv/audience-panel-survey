@@ -112,7 +112,7 @@ const MOCK_RESPONSES = [
         prodGraphics: 3,
         prodAudio: 4,
         prodPacing: 3,
-        viewHabit: "Catch-up / streaming",
+        viewHabit: "Catch Up / DStv Stream",
         enjoyMost: "The wildlife segment.",
         changeImprove: "Better pacing between heavy news and light news.",
         elseFeedback: ""
