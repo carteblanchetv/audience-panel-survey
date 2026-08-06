@@ -1432,8 +1432,8 @@ function startSurveyWizard() {
 function resumeDraftSurvey() {
     isEditing = false;
     restartSurvey();
-    loadDraft();
     switchView('survey');
+    loadDraft();
 }
 
 function startFreshSurvey() {
@@ -1449,10 +1449,10 @@ function startEditingSurvey() {
     const response = surveyResponses.find(r => r.email === currentUser && r.date === appConfig.date);
     if (response) {
         localStorage.setItem(`cb_draft_${currentUser}_${appConfig.date}`, JSON.stringify(response));
+        switchView('survey');
         loadDraft();
         deleteDraft();
     }
-    switchView('survey');
 }
 
 function cancelSurveyToDashboard() {
