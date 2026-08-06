@@ -636,7 +636,7 @@ textarea.form-control {
 
 @media (min-width: 768px) {
     .survey-presenter-row {
-        grid-template-columns: 100px 1fr auto;
+        grid-template-columns: 100px 180px 1fr;
     }
 }
 

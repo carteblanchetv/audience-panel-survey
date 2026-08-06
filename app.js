@@ -808,9 +808,9 @@ function renderSurveyForms() {
                 <div class="survey-presenter-details">
                     <h4>${pres.name}</h4>
                 </div>
-                <div style="flex-grow: 1; max-width: 400px; display: flex; flex-direction: column; gap: 0.5rem; width: 100%;">
+                <div style="flex-grow: 1; display: flex; flex-direction: column; gap: 0.5rem; width: 100%;">
                     <div class="form-group" style="margin-bottom: 0.25rem;">
-                        <label style="font-size:0.85rem;">Rate presenter (1-5)</label>
+                        <label style="font-size:0.95rem; font-weight: 600;">Rate presenter (1-5)</label>
                         <div class="stars-container" data-pres-rating>
                             <i class="fa-solid fa-star star-rating" data-val="1"></i>
                             <i class="fa-solid fa-star star-rating" data-val="2"></i>
@@ -820,7 +820,8 @@ function renderSurveyForms() {
                         </div>
                     </div>
                     <div class="form-group">
-                        <textarea class="form-control pres-comment" placeholder="Explain your rating (required)..." rows="2" required></textarea>
+                        <label style="font-size:0.95rem; font-weight: 600;">Explain your rating (required)</label>
+                        <textarea class="form-control pres-comment" placeholder="Describe why you gave this rating..." rows="4" required></textarea>
                     </div>
                 </div>
             </div>
