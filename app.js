@@ -1055,7 +1055,7 @@ function handleSurveySubmit(event) {
         prodCamera: parseInt(document.getElementById("prod-camera").value),
         prodGraphics: parseInt(document.getElementById("prod-graphics").value),
         prodAudio: parseInt(document.getElementById("prod-audio").value),
-        prodPacing: parseInt(document.getElementById("prod-pacing").value),
+        prodPacing: document.getElementById("prod-pacing").value,
         viewHabit: document.getElementById("view-habit").value,
         enjoyMost: document.getElementById("enjoy-most").value,
         changeImprove: document.getElementById("change-improve").value,
@@ -1217,7 +1217,15 @@ function loadDraft() {
         restoreStars("prod-camera", draft.prodCamera);
         restoreStars("prod-graphics", draft.prodGraphics);
         restoreStars("prod-audio", draft.prodAudio);
-        restoreStars("prod-pacing", draft.prodPacing);
+        if (draft.prodPacing) {
+            if (typeof draft.prodPacing === 'string') {
+                const parent = document.getElementById("prod-pacing").parentElement;
+                const btn = Array.from(parent.querySelectorAll(".choice-box")).find(b => b.getAttribute("data-val") === draft.prodPacing);
+                if (btn) btn.classList.add("active");
+            } else {
+                restoreStars("prod-pacing", draft.prodPacing);
+            }
+        }
         
         if (draft.nextWeekLikelihood) {
             const btn = Array.from(document.querySelectorAll(".scale-btn")).find(b => b.textContent === draft.nextWeekLikelihood.toString());
@@ -1740,7 +1748,12 @@ function renderAnalytics() {
         sumCamera += r.prodCamera || 0;
         sumGraphics += r.prodGraphics || 0;
         sumAudio += r.prodAudio || 0;
-        sumPacing += r.prodPacing || 0;
+        let pacingScore = 5;
+        if (r.prodPacing === "Just right") pacingScore = 5;
+        else if (r.prodPacing === "Slow in places" || r.prodPacing === "Rushed in places") pacingScore = 4;
+        else if (r.prodPacing === "Too slow" || r.prodPacing === "Very rushed") pacingScore = 2;
+        else if (typeof r.prodPacing === 'number') pacingScore = r.prodPacing;
+        sumPacing += pacingScore;
 
         if (r.stories) {
             Object.values(r.stories).forEach(s => {
