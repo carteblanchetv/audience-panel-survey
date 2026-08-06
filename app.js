@@ -711,6 +711,8 @@ function handleSurveySubmit(event) {
 
     // Construct response object
     const response = {
+        name: document.getElementById("panelist-name").value,
+        surname: document.getElementById("panelist-surname").value,
         overallRating: parseInt(document.getElementById("overall-rating").value),
         nextWeekLikelihood: parseInt(document.getElementById("next-week-likelihood").value),
         expectationCompare: document.getElementById("expectation-compare").value,
@@ -1008,7 +1010,7 @@ function renderComments() {
     const introHtml = [];
 
     surveyResponses.forEach((r, idx) => {
-        const author = `Panelist #${idx + 1}`;
+        const author = r.name && r.surname ? `${r.name} ${r.surname}` : `Panelist #${idx + 1}`;
         if (r.enjoyMost && r.enjoyMost.trim()) {
             enjoyedHtml.push(`<div class="comment-item">${r.enjoyMost.trim()}<div class="comment-author">${author}</div></div>`);
         }
