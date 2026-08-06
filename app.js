@@ -492,6 +492,14 @@ function setupInteractiveWidgets() {
 
 // Render dynamic elements in Survey form
 function renderSurveyForms() {
+    // Set survey date at the top
+    const dateElem = document.getElementById("survey-episode-date");
+    if (dateElem && appConfig.date) {
+        const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' };
+        const dateObj = new Date(appConfig.date);
+        dateElem.textContent = isNaN(dateObj.getTime()) ? appConfig.date : dateObj.toLocaleDateString('en-US', options);
+    }
+
     // Stories Step
     const storiesList = document.getElementById("survey-stories-list");
     if (!appConfig.stories || appConfig.stories.length === 0) {
