@@ -744,9 +744,18 @@ function renderSurveyForms() {
     // Set survey date at the top
     const dateElem = document.getElementById("survey-episode-date");
     if (dateElem && appConfig.date) {
-        const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' };
-        const dateObj = new Date(appConfig.date);
-        dateElem.textContent = isNaN(dateObj.getTime()) ? appConfig.date : dateObj.toLocaleDateString('en-US', options);
+        const d = new Date(appConfig.date);
+        if (isNaN(d.getTime())) {
+            dateElem.textContent = appConfig.date;
+        } else {
+            const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+            const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+            const weekday = weekdays[d.getUTCDay()];
+            const day = d.getUTCDate();
+            const month = months[d.getUTCMonth()];
+            const year = d.getUTCFullYear();
+            dateElem.textContent = `${weekday} ${day} ${month} ${year}`;
+        }
     }
 
     // Stories Step
