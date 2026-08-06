@@ -839,7 +839,6 @@ function selectLengthBtn(elem) {
 function surveyNavigate(direction) {
     // Validate current step before proceeding forward
     if (direction === 1 && !validateCurrentStep()) {
-        alert("Please answer all required questions before proceeding.");
         return;
     }
 
@@ -869,12 +868,33 @@ function surveyNavigate(direction) {
 function validateCurrentStep() {
     const currentStepDiv = document.querySelector(`.survey-step[data-step="${activeSurveyStep}"]`);
     let valid = true;
+    let missingFields = [];
 
     // Check standard inputs with required
     const inputs = currentStepDiv.querySelectorAll("input[required], textarea[required]");
     inputs.forEach(input => {
         if (!input.value.trim()) {
             valid = false;
+            
+            // Try to find a human-readable label for the missing field
+            let labelText = "";
+            const formGroup = input.closest(".form-group");
+            if (formGroup) {
+                const label = formGroup.querySelector("label");
+                if (label) {
+                    labelText = label.textContent.trim().split("\n")[0];
+                }
+            }
+            if (!labelText) {
+                labelText = input.placeholder || input.id;
+            }
+            
+            // Clean up leading numbers (e.g. "12. How did you watch" -> "How did you watch")
+            labelText = labelText.replace(/^\d+[\.\)\s]+\s*/, "");
+            
+            if (labelText && !missingFields.includes(labelText)) {
+                missingFields.push(labelText);
+            }
         }
     });
 
@@ -882,12 +902,21 @@ function validateCurrentStep() {
     if (activeSurveyStep === 3) {
         const rows = currentStepDiv.querySelectorAll(".survey-story-row");
         rows.forEach(row => {
+            const title = row.querySelector("h3").textContent.trim();
             const qualityStars = row.querySelector('[data-story-rating="quality"] .star-rating.active');
             const engagementStars = row.querySelector('[data-story-rating="engagement"] .star-rating.active');
             const accuracyStars = row.querySelector('[data-story-rating="accuracy"] .star-rating.active');
             const comment = row.querySelector('.story-comment').value.trim();
-            if (!qualityStars || !engagementStars || !accuracyStars || !comment) {
+            
+            let missingStoryRatings = [];
+            if (!qualityStars) missingStoryRatings.push("Quality Rating");
+            if (!engagementStars) missingStoryRatings.push("Engagement Rating");
+            if (!accuracyStars) missingStoryRatings.push("Accuracy Rating");
+            if (!comment) missingStoryRatings.push("Rating Explanation");
+            
+            if (missingStoryRatings.length > 0) {
                 valid = false;
+                missingFields.push(`${title} (${missingStoryRatings.join(", ")})`);
             }
         });
     }
@@ -896,12 +925,23 @@ function validateCurrentStep() {
     if (activeSurveyStep === 4) {
         const rows = currentStepDiv.querySelectorAll(".survey-presenter-row");
         rows.forEach(row => {
+            const name = row.querySelector("h4").textContent.trim();
             const ratingStars = row.querySelector('[data-pres-rating] .star-rating.active');
             const explanation = row.querySelector('.pres-comment').value.trim();
-            if (!ratingStars || !explanation) {
+            
+            let missingPresRatings = [];
+            if (!ratingStars) missingPresRatings.push("Rating");
+            if (!explanation) missingPresRatings.push("Rating Explanation");
+            
+            if (missingPresRatings.length > 0) {
                 valid = false;
+                missingFields.push(`${name} (${missingPresRatings.join(", ")})`);
             }
         });
+    }
+
+    if (!valid && missingFields.length > 0) {
+        alert("Please complete the following required fields:\n- " + missingFields.join("\n- "));
     }
 
     return valid;
@@ -911,7 +951,6 @@ function validateCurrentStep() {
 function handleSurveySubmit(event) {
     event.preventDefault();
     if (!validateCurrentStep()) {
-        alert("Please complete the required questions first.");
         return;
     }
 
