@@ -906,6 +906,9 @@ function surveyNavigate(direction) {
         document.getElementById("survey-next-btn").style.display = "inline-flex";
         document.getElementById("survey-submit-btn").style.display = "none";
     }
+
+    // Scroll to the top of the page/form
+    window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function validateCurrentStep() {
