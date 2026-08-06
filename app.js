@@ -549,32 +549,56 @@ function handleAvatarUpload(event, presId) {
 
 // Save Admin Configuration
 function saveAndPublish() {
-    appConfig.date = document.getElementById("episode-date").value;
-    
-    // Process stories
-    appConfig.stories = [];
-    const storyCards = document.querySelectorAll("#stories-container .creator-card");
-    storyCards.forEach(card => {
-        const id = card.id;
-        const title = card.querySelector(".story-title").value;
-        const description = card.querySelector(".story-desc").value;
-        const image = card.querySelector(".story-image-data").value || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='200'><rect width='100%' height='100%' fill='%23334155'/><text x='50%25' y='50%25' fill='white' dominant-baseline='middle' text-anchor='middle'>No Image</text></svg>";
-        appConfig.stories.push({ id, title, description, image });
-    });
+    try {
+        const dateInput = document.getElementById("episode-date");
+        if (!dateInput) {
+            throw new Error("Cannot find episode-date input element.");
+        }
+        appConfig.date = dateInput.value;
+        
+        // Process stories
+        appConfig.stories = [];
+        const storyCards = document.querySelectorAll("#stories-container .creator-card");
+        storyCards.forEach(card => {
+            const id = card.id;
+            const titleEl = card.querySelector(".story-title");
+            const descEl = card.querySelector(".story-desc");
+            const imgDataEl = card.querySelector(".story-image-data");
 
-    // Process presenters
-    appConfig.presenters = [];
-    const presCards = document.querySelectorAll("#presenters-container .creator-card");
-    presCards.forEach(card => {
-        const id = card.id;
-        const name = card.querySelector(".pres-name").value;
-        const avatar = card.querySelector(".pres-avatar-data").value || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100'><rect width='100%' height='100%' fill='%23334155'/><text x='50%25' y='50%25' fill='white' dominant-baseline='middle' text-anchor='middle'>Avatar</text></svg>";
-        appConfig.presenters.push({ id, name, avatar });
-    });
+            if (!titleEl || !descEl || !imgDataEl) {
+                throw new Error("Missing input elements in story card with ID: " + id);
+            }
 
-    saveToLocalStorage();
-    alert("Survey successfully updated and published! Go to 'Take Survey' tab to fill it out.");
-    switchView('survey');
+            const title = titleEl.value;
+            const description = descEl.value;
+            const image = imgDataEl.value || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='200'><rect width='100%' height='100%' fill='%23334155'/><text x='50%25' y='50%25' fill='white' dominant-baseline='middle' text-anchor='middle'>No Image</text></svg>";
+            appConfig.stories.push({ id, title, description, image });
+        });
+
+        // Process presenters
+        appConfig.presenters = [];
+        const presCards = document.querySelectorAll("#presenters-container .creator-card");
+        presCards.forEach(card => {
+            const id = card.id;
+            const nameEl = card.querySelector(".pres-name");
+            const avatarEl = card.querySelector(".pres-avatar-data");
+
+            if (!nameEl || !avatarEl) {
+                throw new Error("Missing input elements in presenter card with ID: " + id);
+            }
+
+            const name = nameEl.value;
+            const avatar = avatarEl.value || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100'><rect width='100%' height='100%' fill='%23334155'/><text x='50%25' y='50%25' fill='white' dominant-baseline='middle' text-anchor='middle'>Avatar</text></svg>";
+            appConfig.presenters.push({ id, name, avatar });
+        });
+
+        saveToLocalStorage();
+        alert("Survey successfully updated and published! Go to 'Take Survey' tab to fill it out.");
+        switchView('survey');
+    } catch (error) {
+        console.error("Save failed:", error);
+        alert("Error saving survey: " + error.message);
+    }
 }
 
 // Load Mock Data helper
