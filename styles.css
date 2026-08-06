@@ -53,7 +53,9 @@ body {
 /* Hero Banner */
 .hero-banner-container {
     width: 100%;
-    max-height: 280px;
+    height: 33.3vw; /* Matches the 3:1 aspect ratio of the 1600x533 image */
+    max-height: 360px;
+    min-height: 180px;
     overflow: hidden;
     background-color: #060b13;
     display: flex;
@@ -64,8 +66,7 @@ body {
 
 .hero-banner {
     width: 100%;
-    max-width: 1200px;
-    height: auto;
+    height: 100%;
     object-fit: cover;
     object-position: top;
     display: block;
