@@ -1,3 +1,15 @@
+// Initialize Firebase
+const firebaseConfig = {
+  apiKey: "AIzaSyCPr1UfouQjJXy_cCXU7dbz_XZnu_LXaRc",
+  authDomain: "cb-deliverables.firebaseapp.com",
+  projectId: "cb-deliverables",
+  storageBucket: "cb-deliverables.firebasestorage.app",
+  messagingSenderId: "705555810335",
+  appId: "1:705555810335:web:b10f7fc0f2a32018b82d2a"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
 // Application State
 let appConfig = {
     date: "",
@@ -15,6 +27,8 @@ let currentRole = null; // 'admin' or 'panelist'
 let approvedEmails = ['viewer@test.com', 'panelist@test.com', 'user@test.com'];
 const ADMIN_PASSCODE = "admin123";
 let isEditing = false;
+let userDrafts = {};
+let draftsListener = null;
 
 // Default Mock/Demo Data
 const MOCK_STORIES = [
@@ -163,6 +177,7 @@ function handlePanelistLogin(event) {
         sessionStorage.setItem("cb_user", currentUser);
         sessionStorage.setItem("cb_role", currentRole);
         
+        initUserDraftsListener();
         renderNavigation();
         switchView('dashboard');
         alert(`Welcome back, ${emailInput}!`);
@@ -191,6 +206,10 @@ function handleAdminLogin(event) {
 }
 
 function handleLogout() {
+    if (draftsListener) {
+        draftsListener();
+        draftsListener = null;
+    }
     currentUser = null;
     currentRole = null;
     sessionStorage.removeItem("cb_user");
@@ -226,6 +245,9 @@ function checkSession() {
     if (savedUser && savedRole) {
         currentUser = savedUser;
         currentRole = savedRole;
+        if (currentRole === 'panelist') {
+            initUserDraftsListener();
+        }
         renderNavigation();
         renderApprovedPanelists();
         switchView(currentRole === 'admin' ? 'admin' : 'dashboard');
@@ -359,41 +381,86 @@ function calculateNextSunday() {
     appConfig.date = dateString;
 }
 
-// Load / Save Local Storage
-function loadFromLocalStorage() {
-    const savedConfig = localStorage.getItem("cb_survey_config");
-    const savedResponses = localStorage.getItem("cb_survey_responses");
-    const savedApproved = localStorage.getItem("cb_approved_panelists");
+// Cloud Firestore Sync & Load/Save Wrappers
+function initFirestoreSync() {
+    // 1. Sync Active Config
+    db.collection("settings").doc("config").onSnapshot((docSnap) => {
+        if (docSnap.exists) {
+            appConfig = docSnap.data();
+            const dateInput = document.getElementById("episode-date");
+            if (dateInput) dateInput.value = appConfig.date || "";
+            
+            // If logged in panelist, update dashboard
+            if (currentUser && currentRole === 'panelist') {
+                renderDashboard();
+            }
+        } else {
+            // Default config if not present
+            appConfig = {
+                date: document.getElementById("episode-date")?.value || "",
+                stories: [],
+                presenters: []
+            };
+        }
+    });
 
-    if (savedConfig) {
-        appConfig = JSON.parse(savedConfig);
-        document.getElementById("episode-date").value = appConfig.date;
-    } else {
-        // Default empty structure
-        appConfig = {
-            date: document.getElementById("episode-date").value,
-            stories: [],
-            presenters: []
-        };
-    }
+    // 2. Sync Whitelist
+    db.collection("settings").doc("whitelist").onSnapshot((docSnap) => {
+        if (docSnap.exists) {
+            approvedEmails = docSnap.data().emails || [];
+        } else {
+            approvedEmails = ['viewer@test.com', 'panelist@test.com', 'user@test.com'];
+        }
+        renderApprovedPanelists();
+    });
 
-    if (savedResponses) {
-        surveyResponses = JSON.parse(savedResponses);
-    } else {
+    // 3. Sync Responses
+    db.collection("responses").onSnapshot((querySnapshot) => {
         surveyResponses = [];
-    }
+        querySnapshot.forEach((doc) => {
+            surveyResponses.push(doc.data());
+        });
+        
+        // Render updates to dashboard/analytics if active
+        if (currentUser) {
+            if (currentRole === 'panelist') {
+                renderDashboard();
+            } else if (currentRole === 'admin') {
+                renderApprovedPanelists();
+                renderAnalytics();
+            }
+        }
+    });
+}
 
-    if (savedApproved) {
-        approvedEmails = JSON.parse(savedApproved);
-    } else {
-        approvedEmails = ['viewer@test.com', 'panelist@test.com', 'user@test.com'];
-    }
+function initUserDraftsListener() {
+    if (draftsListener) draftsListener(); // unsubscribe previous
+    
+    draftsListener = db.collection("drafts")
+        .where("email", "==", currentUser)
+        .onSnapshot((querySnapshot) => {
+            userDrafts = {};
+            querySnapshot.forEach((doc) => {
+                const data = doc.data();
+                userDrafts[data.date] = data.draft;
+            });
+            renderDashboard();
+        });
+}
+
+function loadFromLocalStorage() {
+    // Synchronize with Cloud Firestore
+    initFirestoreSync();
 }
 
 function saveToLocalStorage() {
-    localStorage.setItem("cb_survey_config", JSON.stringify(appConfig));
-    localStorage.setItem("cb_survey_responses", JSON.stringify(surveyResponses));
-    localStorage.setItem("cb_approved_panelists", JSON.stringify(approvedEmails));
+    // Save Config to Cloud Settings
+    db.collection("settings").doc("config").set(appConfig)
+        .catch(err => console.error("Error saving config to cloud:", err));
+    
+    // Save Whitelist to Cloud Settings
+    db.collection("settings").doc("whitelist").set({ emails: approvedEmails })
+        .catch(err => console.error("Error saving whitelist to cloud:", err));
 }
 
 // Switching View Tabs
@@ -1063,24 +1130,27 @@ function handleSurveySubmit(event) {
         storySuggestions: document.getElementById("story-suggestions").value
     };
 
-    if (isEditing) {
-        const idx = surveyResponses.findIndex(r => r.email === currentUser && r.date === appConfig.date);
-        if (idx !== -1) {
-            surveyResponses[idx] = response;
-        } else {
-            surveyResponses.push(response);
-        }
-        isEditing = false;
-    } else {
+    response.email = currentUser;
+    response.date = appConfig.date;
+
+    if (!isEditing) {
         const exists = surveyResponses.some(r => r.email === currentUser && r.date === appConfig.date);
         if (exists) {
             alert("You have already submitted a survey for this episode.");
             return;
         }
-        surveyResponses.push(response);
     }
-    deleteDraft();
-    saveToLocalStorage();
+    isEditing = false;
+
+    db.collection("responses").doc(`${currentUser}_${appConfig.date}`).set(response)
+        .then(() => {
+            console.log("Survey response saved to cloud.");
+            deleteDraft();
+        })
+        .catch(err => {
+            console.error("Error saving response to cloud:", err);
+            alert("Failed to submit survey. Please try again.");
+        });
 
     // Success state
     document.getElementById("survey-form-card").style.display = "none";
@@ -1168,19 +1238,25 @@ function saveDraft(showAlert = false) {
         draft.storyTypes.push(tag.getAttribute("data-val"));
     });
 
-    localStorage.setItem(`cb_draft_${currentUser}_${appConfig.date}`, JSON.stringify(draft));
-    
-    if (showAlert) {
-        alert("Survey draft saved successfully!");
-    }
+    db.collection("drafts").doc(`${currentUser}_${appConfig.date}`).set({
+        email: currentUser,
+        date: appConfig.date,
+        draft: draft
+    }).then(() => {
+        if (showAlert) {
+            alert("Survey draft saved to the cloud successfully!");
+        }
+    }).catch(err => {
+        console.error("Error saving draft:", err);
+        if (showAlert) alert("Failed to save draft. Please try again.");
+    });
 }
 
 function loadDraft() {
-    const saved = localStorage.getItem(`cb_draft_${currentUser}_${appConfig.date}`);
-    if (!saved) return false;
+    const draft = userDrafts[appConfig.date];
+    if (!draft) return false;
     
     try {
-        const draft = JSON.parse(saved);
         
         if (document.getElementById("panelist-name")) document.getElementById("panelist-name").value = draft.name;
         if (document.getElementById("panelist-surname")) document.getElementById("panelist-surname").value = draft.surname;
@@ -1339,7 +1415,8 @@ function restoreStarsInRow(parentDiv, ratingVal) {
 }
 
 function deleteDraft() {
-    localStorage.removeItem(`cb_draft_${currentUser}_${appConfig.date}`);
+    db.collection("drafts").doc(`${currentUser}_${appConfig.date}`).delete()
+        .catch(err => console.error("Error clearing draft from cloud:", err));
 }
 
 // Dashboard & Modal Renderers
@@ -1356,10 +1433,11 @@ function formatActiveEpisodeDate(dateString) {
 
 function deleteSurvey(dateStr) {
     if (confirm(`Are you sure you want to delete your submitted survey for episode ${dateStr}? This action cannot be undone.`)) {
-        surveyResponses = surveyResponses.filter(r => !(r.email === currentUser && r.date === dateStr));
-        saveToLocalStorage();
-        renderDashboard();
-        alert("Survey response deleted.");
+        db.collection("responses").doc(`${currentUser}_${dateStr}`).delete()
+            .then(() => {
+                alert("Survey response deleted.");
+            })
+            .catch(err => console.error("Error deleting survey:", err));
     }
 }
 
@@ -1378,7 +1456,7 @@ function renderDashboard() {
     completedContainer.innerHTML = "";
 
     const existingSubmission = surveyResponses.find(r => r.email === currentUser && r.date === appConfig.date);
-    const draft = localStorage.getItem(`cb_draft_${currentUser}_${appConfig.date}`);
+    const draft = userDrafts[appConfig.date];
 
     if (existingSubmission) {
         actionsContainer.innerHTML = `
@@ -1989,8 +2067,17 @@ function renderEmptyCharts() {
 
 function clearAnalytics() {
     if (confirm("Are you sure you want to clear all responses? This will reset the statistics.")) {
-        surveyResponses = [];
-        saveToLocalStorage();
-        renderAnalytics();
+        db.collection("responses").get().then((querySnapshot) => {
+            const batch = db.batch();
+            querySnapshot.forEach((doc) => {
+                batch.delete(doc.ref);
+            });
+            return batch.commit();
+        }).then(() => {
+            alert("All responses cleared from the cloud.");
+        }).catch(err => {
+            console.error("Error clearing responses from cloud:", err);
+            alert("Failed to clear responses. Please try again.");
+        });
     }
 }
