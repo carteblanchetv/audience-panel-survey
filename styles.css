@@ -1,24 +1,24 @@
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
 
 :root {
-    --primary: #6366f1;
-    --primary-hover: #4f46e5;
-    --primary-light: rgba(99, 102, 241, 0.1);
-    --secondary: #ec4899;
+    --primary: #1e3a8a; /* Deep slate blue matching banner */
+    --primary-hover: #1e40af;
+    --primary-light: rgba(30, 58, 138, 0.15);
+    --secondary: #0b1c2c; /* Deep navy */
     --accent: #f59e0b;
     --success: #10b981;
     --danger: #ef4444;
     
-    /* Dark Theme Variables (default) */
-    --bg-main: #0b0f19;
-    --bg-card: #151c2c;
-    --bg-input: #1e293b;
+    /* Dark Theme Variables (default) - matched to logo color scheme */
+    --bg-main: #060b13; /* Very dark navy-black */
+    --bg-card: #0b1420; /* Card background */
+    --bg-input: #121e2d; /* Input field background */
     --text-main: #f8fafc;
     --text-muted: #94a3b8;
-    --border: #334155;
-    --shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
-    --glass: rgba(21, 28, 44, 0.7);
-    --glass-border: rgba(255, 255, 255, 0.08);
+    --border: #1e2e42; /* Steel blue borders */
+    --shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.6);
+    --glass: rgba(11, 20, 32, 0.85);
+    --glass-border: rgba(255, 255, 255, 0.05);
 }
 
 [data-theme="light"] {
@@ -48,6 +48,26 @@ body {
     display: flex;
     flex-direction: column;
     overflow-x: hidden;
+}
+
+/* Hero Banner */
+.hero-banner-container {
+    width: 100%;
+    max-height: 280px;
+    overflow: hidden;
+    background-color: #060b13;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+}
+
+.hero-banner {
+    width: 100%;
+    max-width: 1200px;
+    height: auto;
+    object-fit: cover;
+    display: block;
 }
 
 /* Header & Navigation */
