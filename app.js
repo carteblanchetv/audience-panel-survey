@@ -9,6 +9,12 @@ let surveyResponses = [];
 let activeSurveyStep = 1;
 const TOTAL_SURVEY_STEPS = 5;
 
+// Authentication State
+let currentUser = null;
+let currentRole = null; // 'admin' or 'panelist'
+let approvedEmails = ['viewer@test.com', 'panelist@test.com', 'user@test.com'];
+const ADMIN_PASSCODE = "admin123";
+
 // Default Mock/Demo Data
 const MOCK_STORIES = [
     {
@@ -122,7 +128,180 @@ document.addEventListener("DOMContentLoaded", () => {
     renderConfigForms();
     renderSurveyForms();
     renderAnalytics();
+    checkSession();
 });
+
+// Authentication & Panelist Management Logic
+function switchLoginTab(tabType) {
+    const tabPanelist = document.getElementById("login-tab-panelist");
+    const tabAdmin = document.getElementById("login-tab-admin");
+    const formPanelist = document.getElementById("panelist-login-form");
+    const formAdmin = document.getElementById("admin-login-form");
+
+    if (tabType === 'panelist') {
+        tabPanelist.classList.add("active");
+        tabAdmin.classList.remove("active");
+        formPanelist.style.display = "block";
+        formAdmin.style.display = "none";
+    } else {
+        tabPanelist.classList.remove("active");
+        tabAdmin.classList.add("active");
+        formPanelist.style.display = "none";
+        formAdmin.style.display = "block";
+    }
+}
+
+function handlePanelistLogin(event) {
+    event.preventDefault();
+    const emailInput = document.getElementById("login-email").value.trim().toLowerCase();
+    
+    if (approvedEmails.includes(emailInput)) {
+        currentUser = emailInput;
+        currentRole = 'panelist';
+        
+        sessionStorage.setItem("cb_user", currentUser);
+        sessionStorage.setItem("cb_role", currentRole);
+        
+        renderNavigation();
+        switchView('survey');
+        alert(`Welcome back, ${emailInput}!`);
+    } else {
+        alert("Access Denied. Your email is not on the approved audience panelist list. Please contact the administrator.");
+    }
+}
+
+function handleAdminLogin(event) {
+    event.preventDefault();
+    const passcode = document.getElementById("login-passcode").value;
+
+    if (passcode === ADMIN_PASSCODE) {
+        currentUser = "Admin";
+        currentRole = 'admin';
+
+        sessionStorage.setItem("cb_user", currentUser);
+        sessionStorage.setItem("cb_role", currentRole);
+
+        renderNavigation();
+        renderApprovedPanelists();
+        switchView('admin');
+    } else {
+        alert("Incorrect admin passcode. Please try again.");
+    }
+}
+
+function handleLogout() {
+    currentUser = null;
+    currentRole = null;
+    sessionStorage.removeItem("cb_user");
+    sessionStorage.removeItem("cb_role");
+
+    document.getElementById("main-nav-tabs").style.display = "none";
+    document.getElementById("logout-btn").style.display = "none";
+    
+    // Clear forms
+    document.getElementById("panelist-login-form").reset();
+    document.getElementById("admin-login-form").reset();
+
+    // Show login view
+    document.querySelectorAll(".view-section").forEach(sec => sec.classList.remove("active"));
+    document.getElementById("login-view").classList.add("active");
+}
+
+function checkSession() {
+    const savedUser = sessionStorage.getItem("cb_user");
+    const savedRole = sessionStorage.getItem("cb_role");
+
+    if (savedUser && savedRole) {
+        currentUser = savedUser;
+        currentRole = savedRole;
+        renderNavigation();
+        renderApprovedPanelists();
+        switchView(currentRole === 'admin' ? 'admin' : 'survey');
+    } else {
+        handleLogout();
+    }
+}
+
+function renderNavigation() {
+    const navTabs = document.getElementById("main-nav-tabs");
+    const logoutBtn = document.getElementById("logout-btn");
+
+    if (!currentUser) {
+        navTabs.style.display = "none";
+        logoutBtn.style.display = "none";
+        return;
+    }
+
+    navTabs.style.display = "flex";
+    logoutBtn.style.display = "inline-flex";
+
+    if (currentRole === 'admin') {
+        navTabs.innerHTML = `
+            <button class="nav-btn" onclick="switchView('admin')">
+                <i class="fa-solid fa-sliders"></i> Admin Panel
+            </button>
+            <button class="nav-btn" onclick="switchView('survey')">
+                <i class="fa-solid fa-square-check"></i> Take Survey
+            </button>
+            <button class="nav-btn" onclick="switchView('analytics')">
+                <i class="fa-solid fa-chart-line"></i> Analytics
+            </button>
+        `;
+    } else {
+        navTabs.innerHTML = `
+            <button class="nav-btn active" onclick="switchView('survey')">
+                <i class="fa-solid fa-square-check"></i> Take Survey
+            </button>
+        `;
+    }
+}
+
+// Approved Panelists Management
+function addApprovedEmail() {
+    const input = document.getElementById("new-approved-email");
+    const email = input.value.trim().toLowerCase();
+
+    if (!email) return;
+    if (!email.includes("@")) {
+        alert("Please enter a valid email address.");
+        return;
+    }
+
+    if (approvedEmails.includes(email)) {
+        alert("This email is already approved.");
+        return;
+    }
+
+    approvedEmails.push(email);
+    input.value = "";
+    saveToLocalStorage();
+    renderApprovedPanelists();
+}
+
+function removeApprovedEmail(email) {
+    if (confirm(`Remove ${email} from approved list?`)) {
+        approvedEmails = approvedEmails.filter(e => e !== email);
+        saveToLocalStorage();
+        renderApprovedPanelists();
+    }
+}
+
+function renderApprovedPanelists() {
+    const container = document.getElementById("approved-panelists-container");
+    if (!container) return;
+
+    if (approvedEmails.length === 0) {
+        container.innerHTML = `<span style="color: var(--text-muted); font-size: 0.9rem;">No approved panelists yet.</span>`;
+        return;
+    }
+
+    container.innerHTML = approvedEmails.map(email => `
+        <div class="tag-checkbox active" style="display: inline-flex; align-items: center; gap: 0.5rem; cursor: default;">
+            <span>${email}</span>
+            <i class="fa-solid fa-circle-xmark" onclick="removeApprovedEmail('${email}')" style="cursor: pointer; color: var(--danger); font-size: 1.1rem;"></i>
+        </div>
+    `).join("");
+}
 
 // Theme Management
 function initTheme() {
@@ -163,6 +342,7 @@ function calculateNextSunday() {
 function loadFromLocalStorage() {
     const savedConfig = localStorage.getItem("cb_survey_config");
     const savedResponses = localStorage.getItem("cb_survey_responses");
+    const savedApproved = localStorage.getItem("cb_approved_panelists");
 
     if (savedConfig) {
         appConfig = JSON.parse(savedConfig);
@@ -181,19 +361,41 @@ function loadFromLocalStorage() {
     } else {
         surveyResponses = [];
     }
+
+    if (savedApproved) {
+        approvedEmails = JSON.parse(savedApproved);
+    } else {
+        approvedEmails = ['viewer@test.com', 'panelist@test.com', 'user@test.com'];
+    }
 }
 
 function saveToLocalStorage() {
     localStorage.setItem("cb_survey_config", JSON.stringify(appConfig));
     localStorage.setItem("cb_survey_responses", JSON.stringify(surveyResponses));
+    localStorage.setItem("cb_approved_panelists", JSON.stringify(approvedEmails));
 }
 
 // Switching View Tabs
 function switchView(viewName) {
+    if (!currentUser && viewName !== 'login') {
+        switchView('login');
+        return;
+    }
+    if (currentUser && viewName === 'login') {
+        switchView(currentRole === 'admin' ? 'admin' : 'survey');
+        return;
+    }
+    if (currentRole !== 'admin' && (viewName === 'admin' || viewName === 'analytics')) {
+        alert("Access Denied. Only administrators can access this view.");
+        switchView('survey');
+        return;
+    }
+
     document.querySelectorAll(".view-section").forEach(sec => sec.classList.remove("active"));
     document.querySelectorAll(".nav-btn").forEach(btn => btn.classList.remove("active"));
 
-    document.getElementById(`${viewName}-view`).classList.add("active");
+    const targetView = document.getElementById(`${viewName}-view`);
+    if (targetView) targetView.classList.add("active");
     
     // Find active nav button
     const navBtn = Array.from(document.querySelectorAll(".nav-btn")).find(btn => 
