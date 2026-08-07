@@ -1,11 +1,11 @@
 // Initialize Firebase
 const firebaseConfig = {
-  apiKey: "AIzaSyCPr1UfouQjJXy_cCXU7dbz_XZnu_LXaRc",
-  authDomain: "cb-deliverables.firebaseapp.com",
-  projectId: "cb-deliverables",
-  storageBucket: "cb-deliverables.firebasestorage.app",
-  messagingSenderId: "705555810335",
-  appId: "1:705555810335:web:b10f7fc0f2a32018b82d2a"
+  apiKey: "AIzaSyDDE68WuETFk04DHtI-GUWE8tQwzQKdHIM",
+  authDomain: "carte-blanche-survey.firebaseapp.com",
+  projectId: "carte-blanche-survey",
+  storageBucket: "carte-blanche-survey.firebasestorage.app",
+  messagingSenderId: "1011794394424",
+  appId: "1:1011794394424:web:6097cba9ca4b6940a055cd"
 };
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();

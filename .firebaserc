@@ -1,7 +1,6 @@
 {
   "projects": {
-    "default": "cb-deliverables",
-    "Carte Blanche Survey": "carte-blanche-survey"
+    "default": "carte-blanche-survey"
   },
   "targets": {},
   "etags": {}
