@@ -1,11 +1,11 @@
 // Initialize Firebase
 const firebaseConfig = {
-  apiKey: "AIzaSyCPr1UfouQjJXy_cCXU7dbz_XZnu_LXaRc",
-  authDomain: "cb-deliverables.firebaseapp.com",
-  projectId: "cb-deliverables",
-  storageBucket: "cb-deliverables.firebasestorage.app",
-  messagingSenderId: "705555810335",
-  appId: "1:705555810335:web:b10f7fc0f2a32018b82d2a"
+  apiKey: "AIzaSyDDE68WuETFk04DHtI-GUWE8tQwzQKdHIM",
+  authDomain: "carte-blanche-survey.firebaseapp.com",
+  projectId: "carte-blanche-survey",
+  storageBucket: "carte-blanche-survey.firebasestorage.app",
+  messagingSenderId: "1011794394424",
+  appId: "1:1011794394424:web:6097cba9ca4b6940a055cd"
 };
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
@@ -16,6 +16,8 @@ let appConfig = {
     stories: [],
     presenters: []
 };
+let surveysList = [];
+let currentSurvey = null;
 
 let surveyResponses = [];
 let activeSurveyStep = 1;
@@ -25,7 +27,17 @@ const TOTAL_SURVEY_STEPS = 5;
 let currentUser = null;
 let currentRole = null; // 'admin' or 'panelist'
 let approvedEmails = ['viewer@test.com', 'panelist@test.com', 'user@test.com'];
-const ADMIN_PASSCODE = "admin123";
+const ADMIN_EMAILS = {
+    "lezanne@carteblanche.co.za": { name: "Lezanne", surname: "Janse van Rensburg" },
+    "ofentse@carteblanche.co.za": { name: "Ofentse", surname: "Lamola" }
+};
+const PRE_POPULATED_PANELISTS = {
+    "gabi.ndebele@gmail.com": { name: "Gabi", surname: "Mbele" },
+    "rudirjnel@icloud.com": { name: "Rudi", surname: "Nel" },
+    "meth.marilyn@gmail.com": { name: "Marilyn", surname: "Meth" },
+    "bradleylxndr@gmail.com": { name: "Bradley", surname: "Alexander" },
+    "robblake@mweb.co.za": { name: "Rob", surname: "Blake" }
+};
 let isEditing = false;
 let userDrafts = {};
 let draftsListener = null;
@@ -146,31 +158,25 @@ document.addEventListener("DOMContentLoaded", () => {
     checkSession();
 });
 
-// Authentication & Panelist Management Logic
-function switchLoginTab(tabType) {
-    const tabPanelist = document.getElementById("login-tab-panelist");
-    const tabAdmin = document.getElementById("login-tab-admin");
-    const formPanelist = document.getElementById("panelist-login-form");
-    const formAdmin = document.getElementById("admin-login-form");
-
-    if (tabType === 'panelist') {
-        tabPanelist.classList.add("active");
-        tabAdmin.classList.remove("active");
-        formPanelist.style.display = "block";
-        formAdmin.style.display = "none";
-    } else {
-        tabPanelist.classList.remove("active");
-        tabAdmin.classList.add("active");
-        formPanelist.style.display = "none";
-        formAdmin.style.display = "block";
-    }
-}
-
-function handlePanelistLogin(event) {
+function handleLogin(event) {
     event.preventDefault();
     const emailInput = document.getElementById("login-email").value.trim().toLowerCase();
     
-    if (approvedEmails.includes(emailInput)) {
+    if (Object.keys(ADMIN_EMAILS).includes(emailInput)) {
+        currentUser = emailInput;
+        currentRole = 'admin';
+        
+        sessionStorage.setItem("cb_user", currentUser);
+        sessionStorage.setItem("cb_role", currentRole);
+        
+        renderNavigation();
+        renderApprovedPanelists();
+        showToast(`Welcome back, ${ADMIN_EMAILS[emailInput].name} ${ADMIN_EMAILS[emailInput].surname}!`, "success");
+
+        if (!checkDirectLinkRedirect()) {
+            switchView('admin');
+        }
+    } else if (approvedEmails.includes(emailInput)) {
         currentUser = emailInput;
         currentRole = 'panelist';
         
@@ -179,29 +185,15 @@ function handlePanelistLogin(event) {
         
         initUserDraftsListener();
         renderNavigation();
-        switchView('dashboard');
-        alert(`Welcome back, ${emailInput}!`);
+        
+        const displayName = PRE_POPULATED_PANELISTS[emailInput] ? `${PRE_POPULATED_PANELISTS[emailInput].name} ${PRE_POPULATED_PANELISTS[emailInput].surname}` : emailInput;
+        showToast(`Welcome back, ${displayName}!`, "success");
+
+        if (!checkDirectLinkRedirect()) {
+            switchView('dashboard');
+        }
     } else {
-        alert("Access Denied. Your email is not on the approved audience panelist list. Please contact the administrator.");
-    }
-}
-
-function handleAdminLogin(event) {
-    event.preventDefault();
-    const passcode = document.getElementById("login-passcode").value;
-
-    if (passcode === ADMIN_PASSCODE) {
-        currentUser = "Admin";
-        currentRole = 'admin';
-
-        sessionStorage.setItem("cb_user", currentUser);
-        sessionStorage.setItem("cb_role", currentRole);
-
-        renderNavigation();
-        renderApprovedPanelists();
-        switchView('admin');
-    } else {
-        alert("Incorrect admin passcode. Please try again.");
+        showToast("Access Denied. Your email is not on the approved list.", "error");
     }
 }
 
@@ -218,9 +210,9 @@ function handleLogout() {
     document.getElementById("main-nav-tabs").style.display = "none";
     document.getElementById("logout-btn").style.display = "none";
     
-    // Clear forms
-    document.getElementById("panelist-login-form").reset();
-    document.getElementById("admin-login-form").reset();
+    // Clear form
+    const loginForm = document.getElementById("login-form");
+    if (loginForm) loginForm.reset();
 
     // Show login view
     document.querySelectorAll(".view-section").forEach(sec => sec.classList.remove("active"));
@@ -300,32 +292,61 @@ function renderNavigation() {
 }
 
 // Approved Panelists Management
-function addApprovedEmail() {
-    const input = document.getElementById("new-approved-email");
+function addApprovedEmail(event) {
+    if (event) event.preventDefault();
+    const input = document.getElementById("whitelist-email");
+    if (!input) return;
     const email = input.value.trim().toLowerCase();
 
     if (!email) return;
     if (!email.includes("@")) {
-        alert("Please enter a valid email address.");
+        showToast("Please enter a valid email address.", "error");
         return;
     }
 
     if (approvedEmails.includes(email)) {
-        alert("This email is already approved.");
+        showToast("This email is already approved.", "error");
         return;
     }
 
     approvedEmails.push(email);
     input.value = "";
-    saveToLocalStorage();
-    renderApprovedPanelists();
+    
+    // Save to Firestore settings
+    db.collection("settings").doc("whitelist").set({ emails: approvedEmails })
+        .then(() => {
+            showToast(`${email} added to approved list!`, "success");
+            renderApprovedPanelists();
+        })
+        .catch(err => {
+            console.error("Error saving whitelist:", err);
+            showToast("Failed to save whitelist to the cloud.", "error");
+        });
 }
 
 function removeApprovedEmail(email) {
+    const protectedEmails = [
+        ...Object.keys(PRE_POPULATED_PANELISTS),
+        ...Object.keys(ADMIN_EMAILS)
+    ];
+    if (protectedEmails.includes(email)) {
+        showToast("Cannot remove default pre-approved panelist or admin email.", "error");
+        return;
+    }
+
     if (confirm(`Remove ${email} from approved list?`)) {
         approvedEmails = approvedEmails.filter(e => e !== email);
-        saveToLocalStorage();
-        renderApprovedPanelists();
+        
+        // Save to Firestore settings
+        db.collection("settings").doc("whitelist").set({ emails: approvedEmails })
+            .then(() => {
+                showToast(`${email} removed from approved list!`, "success");
+                renderApprovedPanelists();
+            })
+            .catch(err => {
+                console.error("Error removing email:", err);
+                showToast("Failed to update whitelist on the cloud.", "error");
+            });
     }
 }
 
@@ -383,34 +404,73 @@ function calculateNextSunday() {
 
 // Cloud Firestore Sync & Load/Save Wrappers
 function initFirestoreSync() {
-    // 1. Sync Active Config
-    db.collection("settings").doc("config").onSnapshot((docSnap) => {
-        if (docSnap.exists) {
-            appConfig = docSnap.data();
-            const dateInput = document.getElementById("episode-date");
-            if (dateInput) dateInput.value = appConfig.date || "";
-            
-            // If logged in panelist, update dashboard
-            if (currentUser && currentRole === 'panelist') {
-                renderDashboard();
+    // 1. Sync Surveys Collection
+    db.collection("surveys").onSnapshot((querySnapshot) => {
+        surveysList = [];
+        querySnapshot.forEach((doc) => {
+            surveysList.push(doc.data());
+        });
+        // Sort surveys descending by date
+        surveysList.sort((a, b) => b.date.localeCompare(a.date));
+
+        // Populate selector dropdowns
+        updateAdminSurveySelector();
+        updateAnalyticsSurveySelector();
+
+        // Update active survey reference in real-time if database contents changed
+        if (currentSurvey) {
+            const updated = surveysList.find(s => s.date === currentSurvey.date);
+            if (updated) {
+                currentSurvey = updated;
+                const surveyView = document.getElementById("survey-view");
+                if (surveyView && surveyView.classList.contains("active")) {
+                    renderSurveyForms();
+                }
             }
-        } else {
-            // Default config if not present
-            appConfig = {
-                date: document.getElementById("episode-date")?.value || "",
-                stories: [],
-                presenters: []
-            };
         }
+        
+        // If logged in user, update dashboard/analytics and check redirect
+        if (currentUser) {
+            if (currentRole === 'panelist') {
+                renderDashboard();
+            } else if (currentRole === 'admin') {
+                renderApprovedPanelists();
+                renderAnalytics();
+            }
+            checkDirectLinkRedirect();
+        }
+    }, (error) => {
+        console.error("Error fetching surveys:", error);
     });
 
     // 2. Sync Whitelist
     db.collection("settings").doc("whitelist").onSnapshot((docSnap) => {
+        let loadedEmails = [];
         if (docSnap.exists) {
-            approvedEmails = docSnap.data().emails || [];
+            loadedEmails = docSnap.data().emails || [];
         } else {
-            approvedEmails = ['viewer@test.com', 'panelist@test.com', 'user@test.com'];
+            loadedEmails = ['viewer@test.com', 'panelist@test.com', 'user@test.com'];
         }
+
+        // Auto-inject missing required audience panelists and admin emails
+        const requiredEmails = [
+            ...Object.keys(PRE_POPULATED_PANELISTS),
+            ...Object.keys(ADMIN_EMAILS)
+        ];
+        let modified = false;
+        requiredEmails.forEach(email => {
+            if (!loadedEmails.includes(email)) {
+                loadedEmails.push(email);
+                modified = true;
+            }
+        });
+
+        approvedEmails = loadedEmails;
+        if (modified) {
+            db.collection("settings").doc("whitelist").set({ emails: approvedEmails })
+                .catch(err => console.error("Error auto-updating whitelist settings in firestore:", err));
+        }
+
         renderApprovedPanelists();
     });
 
@@ -454,13 +514,67 @@ function loadFromLocalStorage() {
 }
 
 function saveToLocalStorage() {
-    // Save Config to Cloud Settings
-    db.collection("settings").doc("config").set(appConfig)
-        .catch(err => console.error("Error saving config to cloud:", err));
-    
     // Save Whitelist to Cloud Settings
     db.collection("settings").doc("whitelist").set({ emails: approvedEmails })
         .catch(err => console.error("Error saving whitelist to cloud:", err));
+}
+
+function updateAdminSurveySelector() {
+    const selector = document.getElementById("admin-survey-selector");
+    if (!selector) return;
+
+    const currentVal = selector.value;
+    let html = '<option value="new">-- Create New Survey --</option>';
+    surveysList.forEach(survey => {
+        html += `<option value="${survey.date}">Episode: ${formatActiveEpisodeDate(survey.date)} (${survey.status ? survey.status.toUpperCase() : 'LIVE'})</option>`;
+    });
+    selector.innerHTML = html;
+    if (currentVal && Array.from(selector.options).some(opt => opt.value === currentVal)) {
+        selector.value = currentVal;
+    }
+}
+
+function handleAdminSurveySelect(surveyDate) {
+    const shareBtn = document.getElementById("admin-share-link-btn");
+    if (surveyDate === "new") {
+        if (shareBtn) shareBtn.style.display = "none";
+        calculateNextSunday();
+        appConfig.stories = [];
+        appConfig.presenters = [];
+        const statusEl = document.getElementById("survey-status");
+        if (statusEl) statusEl.value = "live";
+        renderConfigForms();
+    } else {
+        if (shareBtn) shareBtn.style.display = "inline-flex";
+        const survey = surveysList.find(s => s.date === surveyDate);
+        if (survey) {
+            appConfig.date = survey.date;
+            appConfig.stories = survey.stories || [];
+            appConfig.presenters = survey.presenters || [];
+            const dateEl = document.getElementById("episode-date");
+            if (dateEl) dateEl.value = survey.date;
+            const statusEl = document.getElementById("survey-status");
+            if (statusEl) statusEl.value = survey.status || "live";
+            renderConfigForms();
+        }
+    }
+}
+
+function updateAnalyticsSurveySelector() {
+    const selector = document.getElementById("analytics-survey-select");
+    if (!selector) return;
+
+    const currentVal = selector.value;
+    let html = '';
+    surveysList.forEach(survey => {
+        html += `<option value="${survey.date}">Episode: ${formatActiveEpisodeDate(survey.date)}</option>`;
+    });
+    selector.innerHTML = html;
+    if (currentVal && Array.from(selector.options).some(opt => opt.value === currentVal)) {
+        selector.value = currentVal;
+    } else if (surveysList.length > 0) {
+        selector.value = surveysList[0].date;
+    }
 }
 
 // Switching View Tabs
@@ -496,7 +610,7 @@ function switchView(viewName) {
     } else if (viewName === "survey") {
         renderSurveyForms();
     } else if (viewName === "analytics") {
-        renderAnalytics();
+        handleAnalyticsFilterChange();
     }
 }
 
@@ -609,32 +723,65 @@ function removeCreatorItem(id, type) {
     document.getElementById(id).remove();
 }
 
+function compressAndResizeImage(file, maxWidth, maxHeight, quality, callback) {
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+            let width = img.width;
+            let height = img.height;
+
+            if (width > height) {
+                if (width > maxWidth) {
+                    height = Math.round((height * maxWidth) / width);
+                    width = maxWidth;
+                }
+            } else {
+                if (height > maxHeight) {
+                    width = Math.round((width * maxHeight) / height);
+                    height = maxHeight;
+                }
+            }
+
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, width, height);
+
+            const dataUrl = canvas.toDataURL("image/jpeg", quality);
+            callback(dataUrl);
+        };
+        img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+}
+
 function handleImageUpload(event, storyId) {
     const file = event.target.files[0];
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = function(e) {
-        const dataUrl = e.target.result;
-        const container = document.getElementById(`preview-${storyId}`);
-        container.innerHTML = `<img src="${dataUrl}">`;
-        document.querySelector(`#${storyId} .story-image-data`).value = dataUrl;
-    };
-    reader.readAsDataURL(file);
+    const container = document.getElementById(`preview-${storyId}`);
+    container.innerHTML = `<div class="image-preview-placeholder"><span>Compressing...</span></div>`;
+
+    compressAndResizeImage(file, 600, 400, 0.7, function(compressedDataUrl) {
+        container.innerHTML = `<img src="${compressedDataUrl}">`;
+        document.querySelector(`#${storyId} .story-image-data`).value = compressedDataUrl;
+    });
 }
 
 function handleAvatarUpload(event, presId) {
     const file = event.target.files[0];
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = function(e) {
-        const dataUrl = e.target.result;
-        const container = document.getElementById(`preview-${presId}`);
-        container.innerHTML = `<img src="${dataUrl}">`;
-        document.querySelector(`#${presId} .pres-avatar-data`).value = dataUrl;
-    };
-    reader.readAsDataURL(file);
+    const container = document.getElementById(`preview-${presId}`);
+    container.innerHTML = `<div class="image-preview-placeholder"><span>Compressing...</span></div>`;
+
+    compressAndResizeImage(file, 150, 150, 0.7, function(compressedDataUrl) {
+        container.innerHTML = `<img src="${compressedDataUrl}">`;
+        document.querySelector(`#${presId} .pres-avatar-data`).value = compressedDataUrl;
+    });
 }
 
 // Save Admin Configuration
@@ -645,6 +792,9 @@ function saveAndPublish() {
             throw new Error("Cannot find episode-date input element.");
         }
         appConfig.date = dateInput.value;
+        if (!appConfig.date) {
+            throw new Error("Please select an episode date.");
+        }
         
         // Process stories
         appConfig.stories = [];
@@ -682,9 +832,31 @@ function saveAndPublish() {
             appConfig.presenters.push({ id, name, avatar });
         });
 
-        saveToLocalStorage();
-        alert("Survey successfully updated and published! Go to 'Take Survey' tab to fill it out.");
-        switchView('survey');
+        const statusEl = document.getElementById("survey-status");
+        const status = statusEl ? statusEl.value : "live";
+
+        const surveyData = {
+            date: appConfig.date,
+            stories: appConfig.stories,
+            presenters: appConfig.presenters,
+            status: status
+        };
+
+        db.collection("surveys").doc(surveyData.date).set(surveyData)
+            .then(() => {
+                saveToLocalStorage(); // Save whitelist
+                
+                // Select the newly updated survey in selector
+                const adminSelector = document.getElementById("admin-survey-selector");
+                if (adminSelector) adminSelector.value = surveyData.date;
+                
+                // Show the share link dialog!
+                showShareLinkDialog(surveyData.date);
+            })
+            .catch(err => {
+                console.error("Error saving survey:", err);
+                alert("Error saving survey: " + err.message);
+            });
     } catch (error) {
         console.error("Save failed:", error);
         alert("Error saving survey: " + error.message);
@@ -705,13 +877,16 @@ function loadMockData() {
     }
 }
 
-function resetConfig() {
-    if (confirm("Are you sure you want to clear the editor?")) {
+function clearCreatorFields() {
+    if (confirm("Are you sure you want to clear all Episode Stories, Presenters & Hosts fields?")) {
         document.getElementById("stories-container").innerHTML = "";
         document.getElementById("presenters-container").innerHTML = "";
         appConfig.stories = [];
         appConfig.presenters = [];
-        saveToLocalStorage();
+        
+        // Render one empty default input card for stories and presenters
+        addStoryInput();
+        addPresenterInput();
     }
 }
 
@@ -808,12 +983,13 @@ function setupInteractiveWidgets() {
 
 // Render dynamic elements in Survey form
 function renderSurveyForms() {
+    const activeSurvey = currentSurvey || appConfig;
     // Set survey date at the top
     const dateElem = document.getElementById("survey-episode-date");
-    if (dateElem && appConfig.date) {
-        const d = new Date(appConfig.date);
+    if (dateElem && activeSurvey.date) {
+        const d = new Date(activeSurvey.date);
         if (isNaN(d.getTime())) {
-            dateElem.textContent = appConfig.date;
+            dateElem.textContent = activeSurvey.date;
         } else {
             const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
             const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -827,10 +1003,10 @@ function renderSurveyForms() {
 
     // Stories Step
     const storiesList = document.getElementById("survey-stories-list");
-    if (!appConfig.stories || appConfig.stories.length === 0) {
+    if (!activeSurvey.stories || activeSurvey.stories.length === 0) {
         storiesList.innerHTML = `<p style="text-align: center; color: var(--text-muted); padding: 2rem 0;">No stories added for this episode yet. Go to Admin Panel to add them.</p>`;
     } else {
-        storiesList.innerHTML = appConfig.stories.map((story, i) => `
+        storiesList.innerHTML = activeSurvey.stories.map((story, i) => `
             <div class="survey-story-row" data-story-id="${story.id}">
                 <div class="survey-story-img-container">
                     <img src="${story.image}" alt="${story.title}">
@@ -907,10 +1083,10 @@ function renderSurveyForms() {
 
     // Presenters Step
     const presentersList = document.getElementById("survey-presenters-list");
-    if (!appConfig.presenters || appConfig.presenters.length === 0) {
+    if (!activeSurvey.presenters || activeSurvey.presenters.length === 0) {
         presentersList.innerHTML = `<p style="text-align: center; color: var(--text-muted); padding: 2rem 0;">No presenters added for this episode yet. Go to Admin Panel to add them.</p>`;
     } else {
-        presentersList.innerHTML = appConfig.presenters.map(pres => `
+        presentersList.innerHTML = activeSurvey.presenters.map(pres => `
             <div class="survey-presenter-row" data-pres-id="${pres.id}">
                 <div class="survey-presenter-avatar">
                     <img src="${pres.avatar}" alt="${pres.name}">
@@ -1077,7 +1253,8 @@ function handleSurveySubmit(event) {
         const production = row.querySelectorAll('[data-story-rating="production"] .star-rating.active').length;
         const engagement = row.querySelectorAll('[data-story-rating="engagement"] .star-rating.active').length;
         const understanding = row.querySelectorAll('[data-story-rating="understanding"] .star-rating.active').length;
-        const length = row.querySelector('[data-story-length] .length-btn.active').getAttribute("data-val");
+        const lengthBtn = row.querySelector('[data-story-length] .length-btn.active');
+        const length = lengthBtn ? lengthBtn.getAttribute("data-val") : "Just Right";
         const comments = row.querySelector(".story-comment").value;
 
         storyRatings[id] = { overall, production, engagement, understanding, length, comments };
@@ -1131,10 +1308,11 @@ function handleSurveySubmit(event) {
     };
 
     response.email = currentUser;
-    response.date = appConfig.date;
+    const targetDate = currentSurvey ? currentSurvey.date : appConfig.date;
+    response.date = targetDate;
 
     if (!isEditing) {
-        const exists = surveyResponses.some(r => r.email === currentUser && r.date === appConfig.date);
+        const exists = surveyResponses.some(r => r.email === currentUser && r.date === targetDate);
         if (exists) {
             alert("You have already submitted a survey for this episode.");
             return;
@@ -1142,10 +1320,10 @@ function handleSurveySubmit(event) {
     }
     isEditing = false;
 
-    db.collection("responses").doc(`${currentUser}_${appConfig.date}`).set(response)
+    db.collection("responses").doc(`${currentUser}_${targetDate}`).set(response)
         .then(() => {
             console.log("Survey response saved to cloud.");
-            deleteDraft();
+            deleteDraft(targetDate);
         })
         .catch(err => {
             console.error("Error saving response to cloud:", err);
@@ -1169,6 +1347,13 @@ function handleSurveySubmit(event) {
 // Friday Editing Window Check
 function isEditingAllowed(episodeDateStr) {
     if (!episodeDateStr) return false;
+
+    // If the survey is currently marked active (live) by the administrator, editing/deleting is allowed
+    const survey = surveysList.find(s => s.date === episodeDateStr);
+    if (survey && survey.status === "live") {
+        return true;
+    }
+    
     const epDate = new Date(episodeDateStr); // Sunday date
     // Deadline is Friday after the Sunday broadcast (Sunday + 5 days)
     const deadline = new Date(epDate.getTime() + 5 * 24 * 60 * 60 * 1000);
@@ -1180,6 +1365,9 @@ function isEditingAllowed(episodeDateStr) {
 // Survey Draft Management
 function saveDraft(showAlert = false) {
     if (!currentUser || currentRole !== 'panelist') return;
+    
+    const surveyDate = currentSurvey ? currentSurvey.date : appConfig.date;
+    if (!surveyDate) return;
     
     const draft = {
         step: activeSurveyStep,
@@ -1238,9 +1426,9 @@ function saveDraft(showAlert = false) {
         draft.storyTypes.push(tag.getAttribute("data-val"));
     });
 
-    db.collection("drafts").doc(`${currentUser}_${appConfig.date}`).set({
+    db.collection("drafts").doc(`${currentUser}_${surveyDate}`).set({
         email: currentUser,
-        date: appConfig.date,
+        date: surveyDate,
         draft: draft
     }).then(() => {
         if (showAlert) {
@@ -1252,8 +1440,9 @@ function saveDraft(showAlert = false) {
     });
 }
 
-function loadDraft() {
-    const draft = userDrafts[appConfig.date];
+function loadDraft(date) {
+    const surveyDate = date || (currentSurvey ? currentSurvey.date : appConfig.date);
+    const draft = userDrafts[surveyDate];
     if (!draft) return false;
     
     try {
@@ -1414,8 +1603,10 @@ function restoreStarsInRow(parentDiv, ratingVal) {
     });
 }
 
-function deleteDraft() {
-    db.collection("drafts").doc(`${currentUser}_${appConfig.date}`).delete()
+function deleteDraft(date) {
+    const surveyDate = date || (currentSurvey ? currentSurvey.date : appConfig.date);
+    if (!surveyDate) return;
+    db.collection("drafts").doc(`${currentUser}_${surveyDate}`).delete()
         .catch(err => console.error("Error clearing draft from cloud:", err));
 }
 
@@ -1445,49 +1636,70 @@ function renderDashboard() {
     if (!currentUser || currentRole !== 'panelist') return;
 
     document.getElementById("dashboard-user-greeting").textContent = `Welcome back to your dashboard, ${currentUser}!`;
-    document.getElementById("dashboard-episode-date").textContent = formatActiveEpisodeDate(appConfig.date);
 
-    const actionsContainer = document.getElementById("dashboard-active-survey-actions");
+    const container = document.getElementById("dashboard-active-surveys-container");
     const submittedContainer = document.getElementById("dashboard-submitted-surveys-list");
     const completedContainer = document.getElementById("dashboard-completed-surveys-list");
 
-    actionsContainer.innerHTML = "";
-    submittedContainer.innerHTML = "";
-    completedContainer.innerHTML = "";
+    if (container) container.innerHTML = "";
+    if (submittedContainer) submittedContainer.innerHTML = "";
+    if (completedContainer) completedContainer.innerHTML = "";
 
-    const existingSubmission = surveyResponses.find(r => r.email === currentUser && r.date === appConfig.date);
-    const draft = userDrafts[appConfig.date];
+    // 1. Get all active (live) surveys
+    const liveSurveys = surveysList.filter(s => s.status === "live");
 
-    if (existingSubmission) {
-        actionsContainer.innerHTML = `
-            <div style="display:flex; flex-direction:column; gap:0.5rem; width:100%;">
-                <p style="color: var(--success); font-weight:600;"><i class="fa-solid fa-circle-check"></i> You have already submitted feedback for this episode. You can view, edit, or delete it under "Submitted Surveys" below.</p>
-            </div>
-        `;
-    } else if (draft) {
-        actionsContainer.innerHTML = `
-            <div style="display:flex; flex-direction:column; gap:0.5rem; width:100%;">
-                <p style="color: var(--accent); font-weight:600;"><i class="fa-solid fa-floppy-disk"></i> You have a draft in progress for this survey.</p>
-                <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
-                    <button type="button" class="btn btn-primary" onclick="resumeDraftSurvey()">
-                        <i class="fa-solid fa-play"></i> Resume Draft Survey
-                    </button>
-                    <button type="button" class="btn btn-secondary" onclick="startFreshSurvey()">
-                        <i class="fa-solid fa-trash-can"></i> Start Fresh
-                    </button>
+    if (liveSurveys.length === 0) {
+        if (container) {
+            container.innerHTML = `
+                <div class="card" style="padding: 2rem; text-align: center; color: var(--text-muted);">
+                    <p>No active surveys are published at this time.</p>
                 </div>
-            </div>
-        `;
-    } else {
-        if (appConfig.date) {
-            actionsContainer.innerHTML = `
-                <button type="button" class="btn btn-primary" onclick="startSurveyWizard()">
-                    <i class="fa-solid fa-play"></i> Start Survey
-                </button>
             `;
-        } else {
-            actionsContainer.innerHTML = `<p style="color: var(--text-muted);">No active survey is published at this time.</p>`;
         }
+    } else {
+        liveSurveys.forEach(survey => {
+            const existingSubmission = surveyResponses.find(r => r.email === currentUser && r.date === survey.date);
+            const draft = userDrafts[survey.date];
+            
+            let actionHtml = "";
+            if (existingSubmission) {
+                actionHtml = `<p style="color: var(--success); font-weight:600; margin-bottom: 0;"><i class="fa-solid fa-circle-check"></i> You have already submitted feedback. You can view, edit, or delete it under "Submitted Surveys" below.</p>`;
+            } else if (draft) {
+                actionHtml = `
+                    <div style="display:flex; flex-direction:column; gap:0.5rem; width:100%;">
+                        <p style="color: var(--accent); font-weight:600; margin-bottom: 0.5rem;"><i class="fa-solid fa-floppy-disk"></i> You have a draft in progress for this survey.</p>
+                        <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+                            <button type="button" class="btn btn-primary" onclick="resumeDraftSurvey('${survey.date}')">
+                                <i class="fa-solid fa-play"></i> Resume Draft Survey
+                            </button>
+                            <button type="button" class="btn btn-secondary" onclick="startFreshSurvey('${survey.date}')">
+                                <i class="fa-solid fa-trash-can"></i> Start Fresh
+                            </button>
+                        </div>
+                    </div>
+                `;
+            } else {
+                actionHtml = `
+                    <button type="button" class="btn btn-primary" onclick="startSurveyWizard('${survey.date}')">
+                        <i class="fa-solid fa-play"></i> Start Survey
+                    </button>
+                `;
+            }
+
+            if (container) {
+                container.innerHTML += `
+                    <div class="card" style="border: 1px solid var(--primary); background: rgba(0, 82, 204, 0.03); margin-bottom: 0; padding: 2rem;">
+                        <h3 style="display: flex; align-items: center; gap: 0.75rem; font-size: 1.3rem; margin-bottom: 1rem; color: var(--text-main);"><i class="fa-solid fa-play" style="color: var(--primary); font-size: 1.4rem;"></i> Active Feedback Survey</h3>
+                        <p style="color: var(--text-muted); font-size: 1.05rem; margin-bottom: 1.5rem;">
+                            Episode Date: <strong style="color: var(--primary-text); font-weight: 700;">${formatActiveEpisodeDate(survey.date)}</strong>
+                        </p>
+                        <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+                            ${actionHtml}
+                        </div>
+                    </div>
+                `;
+            }
+        });
     }
 
     // Filter user responses into editable (submitted before Friday deadline) and locked (completed)
@@ -1495,80 +1707,99 @@ function renderDashboard() {
     const openSurveys = userSubmissions.filter(r => isEditingAllowed(r.date));
     const closedSurveys = userSubmissions.filter(r => !isEditingAllowed(r.date));
 
-    if (openSurveys.length === 0) {
-        submittedContainer.innerHTML = `<p style="color:var(--text-muted); font-size:0.9rem;">No submitted surveys are currently open for editing.</p>`;
-    } else {
-        submittedContainer.innerHTML = openSurveys.map(resp => `
-            <div class="card" style="display:flex; justify-content:space-between; align-items:center; background:var(--bg-card); border: 1px solid var(--border); border-radius:8px; padding:1.25rem; margin-bottom:0; flex-wrap:wrap; gap:1rem;">
-                <div>
-                    <strong style="color:var(--success); font-size:1.05rem;">Episode: ${formatActiveEpisodeDate(resp.date)}</strong>
-                    <div style="font-size:0.85rem; color:var(--text-muted); margin-top:0.25rem;">
-                        Score Given: ${resp.overallRating}★ | Submitted by: ${resp.name} ${resp.surname}
+    if (submittedContainer) {
+        if (openSurveys.length === 0) {
+            submittedContainer.innerHTML = `<p style="color:var(--text-muted); font-size:0.9rem;">No submitted surveys are currently open for editing.</p>`;
+        } else {
+            submittedContainer.innerHTML = openSurveys.map(resp => `
+                <div class="card" style="display:flex; justify-content:space-between; align-items:center; background:var(--bg-card); border: 1px solid var(--border); border-radius:8px; padding:1.25rem; margin-bottom:0; flex-wrap:wrap; gap:1rem;">
+                    <div>
+                        <strong style="color:var(--success); font-size:1.05rem;">Episode: ${formatActiveEpisodeDate(resp.date)}</strong>
+                        <div style="font-size:0.85rem; color:var(--text-muted); margin-top:0.25rem;">
+                            Score Given: ${resp.overallRating}★ | Submitted by: ${resp.name} ${resp.surname}
+                        </div>
+                    </div>
+                    <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="viewPastSurvey('${resp.date}')" style="padding:0.4rem 0.8rem; font-size:0.85rem;">
+                            <i class="fa-solid fa-eye"></i> View (Read Only)
+                        </button>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="startEditingSurvey('${resp.date}')" style="padding:0.4rem 0.8rem; font-size:0.85rem;">
+                            <i class="fa-solid fa-pen-to-square"></i> Edit
+                        </button>
+                        <button type="button" class="btn btn-danger btn-sm" onclick="deleteSurvey('${resp.date}')" style="padding:0.4rem 0.8rem; font-size:0.85rem; background:var(--danger); border-color:var(--danger); color:#fff;">
+                            <i class="fa-solid fa-trash-can"></i> Delete
+                        </button>
                     </div>
                 </div>
-                <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+            `).join("");
+        }
+    }
+
+    if (completedContainer) {
+        if (closedSurveys.length === 0) {
+            completedContainer.innerHTML = `<p style="color:var(--text-muted); font-size:0.9rem;">No locked/completed surveys.</p>`;
+        } else {
+            completedContainer.innerHTML = closedSurveys.map(resp => `
+                <div class="card" style="display:flex; justify-content:space-between; align-items:center; background:var(--bg-card); border: 1px solid var(--border); border-radius:8px; padding:1.25rem; margin-bottom:0; flex-wrap:wrap; gap:1rem;">
+                    <div>
+                        <strong style="color:var(--text-muted); font-size:1.05rem;">Episode: ${formatActiveEpisodeDate(resp.date)}</strong>
+                        <div style="font-size:0.85rem; color:var(--text-muted); margin-top:0.25rem;">
+                            Score Given: ${resp.overallRating}★ | Locked on Friday
+                        </div>
+                    </div>
                     <button type="button" class="btn btn-secondary btn-sm" onclick="viewPastSurvey('${resp.date}')" style="padding:0.4rem 0.8rem; font-size:0.85rem;">
                         <i class="fa-solid fa-eye"></i> View (Read Only)
                     </button>
-                    <button type="button" class="btn btn-primary btn-sm" onclick="startEditingSurvey()" style="padding:0.4rem 0.8rem; font-size:0.85rem;">
-                        <i class="fa-solid fa-pen-to-square"></i> Edit
-                    </button>
-                    <button type="button" class="btn btn-danger btn-sm" onclick="deleteSurvey('${resp.date}')" style="padding:0.4rem 0.8rem; font-size:0.85rem; background:var(--danger); border-color:var(--danger); color:#fff;">
-                        <i class="fa-solid fa-trash-can"></i> Delete
-                    </button>
                 </div>
-            </div>
-        `).join("");
-    }
-
-    if (closedSurveys.length === 0) {
-        completedContainer.innerHTML = `<p style="color:var(--text-muted); font-size:0.9rem;">No locked/completed surveys.</p>`;
-    } else {
-        completedContainer.innerHTML = closedSurveys.map(resp => `
-            <div class="card" style="display:flex; justify-content:space-between; align-items:center; background:var(--bg-card); border: 1px solid var(--border); border-radius:8px; padding:1.25rem; margin-bottom:0; flex-wrap:wrap; gap:1rem;">
-                <div>
-                    <strong style="color:var(--text-muted); font-size:1.05rem;">Episode: ${formatActiveEpisodeDate(resp.date)}</strong>
-                    <div style="font-size:0.85rem; color:var(--text-muted); margin-top:0.25rem;">
-                        Score Given: ${resp.overallRating}★ | Locked on Friday
-                    </div>
-                </div>
-                <button type="button" class="btn btn-secondary btn-sm" onclick="viewPastSurvey('${resp.date}')" style="padding:0.4rem 0.8rem; font-size:0.85rem;">
-                    <i class="fa-solid fa-eye"></i> View (Read Only)
-                </button>
-            </div>
-        `).join("");
+            `).join("");
+        }
     }
 }
 
-function startSurveyWizard() {
+function startSurveyWizard(date) {
     isEditing = false;
+    currentSurvey = surveysList.find(s => s.date === date);
+    if (!currentSurvey) {
+        alert("Survey configuration not found.");
+        return;
+    }
     restartSurvey();
     switchView('survey');
 }
 
-function resumeDraftSurvey() {
+function resumeDraftSurvey(date) {
     isEditing = false;
+    currentSurvey = surveysList.find(s => s.date === date);
+    if (!currentSurvey) {
+        alert("Survey configuration not found.");
+        return;
+    }
     restartSurvey();
     switchView('survey');
-    loadDraft();
+    loadDraft(date);
 }
 
-function startFreshSurvey() {
+function startFreshSurvey(date) {
     if (confirm("Are you sure you want to discard your draft and start fresh?")) {
-        deleteDraft();
-        startSurveyWizard();
+        deleteDraft(date);
+        startSurveyWizard(date);
     }
 }
 
-function startEditingSurvey() {
+function startEditingSurvey(date) {
     isEditing = true;
+    currentSurvey = surveysList.find(s => s.date === date);
+    if (!currentSurvey) {
+        alert("Survey configuration not found.");
+        return;
+    }
     restartSurvey();
-    const response = surveyResponses.find(r => r.email === currentUser && r.date === appConfig.date);
+    const response = surveyResponses.find(r => r.email === currentUser && r.date === date);
     if (response) {
-        localStorage.setItem(`cb_draft_${currentUser}_${appConfig.date}`, JSON.stringify(response));
+        localStorage.setItem(`cb_draft_${currentUser}_${date}`, JSON.stringify(response));
         switchView('survey');
-        loadDraft();
-        deleteDraft();
+        loadDraft(date);
+        deleteDraft(date);
     }
 }
 
@@ -1687,6 +1918,39 @@ function closePastSurveyModal() {
     document.getElementById("past-survey-modal").style.display = "none";
 }
 
+function showScoreBreakdown(title, scoresList) {
+    const modal = document.getElementById("score-breakdown-modal");
+    const titleEl = document.getElementById("breakdown-modal-title");
+    const contentEl = document.getElementById("breakdown-modal-content");
+    if (!modal || !titleEl || !contentEl) return;
+
+    titleEl.textContent = title;
+    
+    if (!scoresList || scoresList.length === 0) {
+        contentEl.innerHTML = `<p style="color: var(--text-muted); font-size: 0.9rem;">No ratings recorded.</p>`;
+    } else {
+        contentEl.innerHTML = scoresList.map(item => {
+            let scoreDisplay = "";
+            if (typeof item.score === "number") {
+                scoreDisplay = `<span style="font-weight:700; color:var(--accent); font-size:1.1rem;">${item.score} ★</span>`;
+            } else {
+                scoreDisplay = `<span style="font-weight:700; color:var(--primary-text); font-size:0.95rem;">${item.score}</span>`;
+            }
+            return `
+                <div style="display:flex; justify-content:space-between; align-items:center; background:var(--bg-input); border:1px solid var(--border); border-radius:8px; padding:0.75rem 1rem;">
+                    <span style="font-weight:600; color:var(--text-main);">${item.name}</span>
+                    ${scoreDisplay}
+                </div>
+            `;
+        }).join("");
+    }
+    modal.style.display = "flex";
+}
+
+function closeScoreBreakdownModal() {
+    document.getElementById("score-breakdown-modal").style.display = "none";
+}
+
 function restartSurvey() {
     // Reset wizard
     activeSurveyStep = 1;
@@ -1700,6 +1964,15 @@ function restartSurvey() {
     
     // Re-hide inputs
     document.querySelectorAll("input[type='hidden']").forEach(input => input.value = "");
+
+    // Pre-populate Name and Surname if this is one of our special panelists
+    if (currentUser && PRE_POPULATED_PANELISTS[currentUser]) {
+        const data = PRE_POPULATED_PANELISTS[currentUser];
+        const nameInput = document.getElementById("panelist-name");
+        const surnameInput = document.getElementById("panelist-surname");
+        if (nameInput) nameInput.value = data.name;
+        if (surnameInput) surnameInput.value = data.surname;
+    }
     
     // Hide success and show form
     document.getElementById("survey-success-card").style.display = "none";
@@ -1743,12 +2016,15 @@ function populateAnalyticsMonths() {
 
 function handleAnalyticsFilterChange() {
     const viewMode = document.getElementById("analytics-view-mode").value;
+    const surveyContainer = document.getElementById("analytics-survey-select-container");
     const monthContainer = document.getElementById("analytics-month-select-container");
     
     if (viewMode === 'month') {
-        monthContainer.style.display = "flex";
+        if (monthContainer) monthContainer.style.display = "flex";
+        if (surveyContainer) surveyContainer.style.display = "none";
     } else {
-        monthContainer.style.display = "none";
+        if (monthContainer) monthContainer.style.display = "none";
+        if (surveyContainer) surveyContainer.style.display = "flex";
     }
     
     renderAnalytics();
@@ -1759,11 +2035,12 @@ function renderAnalytics() {
 
     const viewMode = document.getElementById("analytics-view-mode")?.value || "episode";
     const selectedMonth = document.getElementById("analytics-month-select")?.value || "";
+    const selectedSurveyDate = document.getElementById("analytics-survey-select")?.value || (surveysList.length > 0 ? surveysList[0].date : (appConfig.date || ""));
 
     // Filtered responses based on selected scope
     let activeDataset = [];
     if (viewMode === 'episode') {
-        activeDataset = surveyResponses.filter(r => r.date === appConfig.date);
+        activeDataset = surveyResponses.filter(r => r.date === selectedSurveyDate);
     } else {
         activeDataset = surveyResponses.filter(r => r.date && r.date.startsWith(selectedMonth));
     }
@@ -1772,7 +2049,7 @@ function renderAnalytics() {
     document.getElementById("stat-responses").textContent = total;
 
     // Calculate Comparative Averages (Episode vs Monthly)
-    let episodeResponses = surveyResponses.filter(r => r.date === appConfig.date);
+    let episodeResponses = surveyResponses.filter(r => r.date === selectedSurveyDate);
     let episodeAvg = 0;
     if (episodeResponses.length > 0) {
         let sumEp = episodeResponses.reduce((acc, curr) => acc + (curr.overallRating || 0), 0);
@@ -1780,7 +2057,7 @@ function renderAnalytics() {
     }
 
     // Determine target month key for comparison
-    const targetMonthKey = viewMode === 'month' ? selectedMonth : (appConfig.date ? appConfig.date.substring(0, 7) : "");
+    const targetMonthKey = viewMode === 'month' ? selectedMonth : (selectedSurveyDate ? selectedSurveyDate.substring(0, 7) : "");
     let monthlyResponses = surveyResponses.filter(r => r.date && r.date.startsWith(targetMonthKey));
     let monthlyAvg = 0;
     if (monthlyResponses.length > 0) {
@@ -1845,20 +2122,90 @@ function renderAnalytics() {
     document.getElementById("stat-likelihood").textContent = (sumLikelihood / total).toFixed(1);
     document.getElementById("stat-story-avg").textContent = storyCount > 0 ? (sumStoryQuality / storyCount).toFixed(1) : "0.0";
 
+    // Attach click and hover tooltips for primary stats
+    const overallCard = document.getElementById("stat-overall").parentElement;
+    const overallScoresList = activeDataset.map(r => ({ name: `${r.name} ${r.surname}`, score: r.overallRating }));
+    overallCard.style.cursor = "pointer";
+    overallCard.title = "Click to see breakdown\n" + overallScoresList.map(s => `${s.name}: ${s.score}★`).join("\n");
+    overallCard.onclick = () => showScoreBreakdown('Overall Broadcast Score', overallScoresList);
+
+    const likelihoodCard = document.getElementById("stat-likelihood").parentElement;
+    const likelihoodScoresList = activeDataset.map(r => ({ name: `${r.name} ${r.surname}`, score: r.nextWeekLikelihood }));
+    likelihoodCard.style.cursor = "pointer";
+    likelihoodCard.title = "Click to see breakdown\n" + likelihoodScoresList.map(s => `${s.name}: ${s.score} / 10`).join("\n");
+    likelihoodCard.onclick = () => showScoreBreakdown('Next Week View Likelihood', likelihoodScoresList);
+
+    const storyAvgCard = document.getElementById("stat-story-avg").parentElement;
+    const storyAvgScoresList = [];
+    activeDataset.forEach(r => {
+        if (r.stories) {
+            let storySum = 0, count = 0;
+            Object.values(r.stories).forEach(s => {
+                storySum += s.overall !== undefined ? s.overall : (s.quality || 0);
+                count++;
+            });
+            if (count > 0) {
+                storyAvgScoresList.push({ name: `${r.name} ${r.surname}`, score: parseFloat((storySum / count).toFixed(1)) });
+            }
+        }
+    });
+    storyAvgCard.style.cursor = "pointer";
+    storyAvgCard.title = "Click to see breakdown\n" + storyAvgScoresList.map(s => `${s.name}: ${s.score}★`).join("\n");
+    storyAvgCard.onclick = () => showScoreBreakdown('Story Segment Average Scores', storyAvgScoresList);
+
     // Studio charts
     renderMeter("studio-metrics-chart", [
-        { label: "Clarity of information", score: sumClarity / total },
-        { label: "Anchor's delivery", score: sumAnchor / total },
-        { label: "Transitions", score: sumTransition / total },
-        { label: "Overall studio feel", score: sumFeel / total }
+        { 
+            label: "Clarity of information", 
+            score: sumClarity / total,
+            scoresList: activeDataset.map(r => ({ name: `${r.name} ${r.surname}`, score: r.studioClarity }))
+        },
+        { 
+            label: "Anchor's delivery", 
+            score: sumAnchor / total,
+            scoresList: activeDataset.map(r => ({ name: `${r.name} ${r.surname}`, score: r.studioAnchor }))
+        },
+        { 
+            label: "Transitions", 
+            score: sumTransition / total,
+            scoresList: activeDataset.map(r => ({ name: `${r.name} ${r.surname}`, score: r.studioTransition }))
+        },
+        { 
+            label: "Overall studio feel", 
+            score: sumFeel / total,
+            scoresList: activeDataset.map(r => ({ name: `${r.name} ${r.surname}`, score: r.studioFeel }))
+        }
     ]);
 
     // Production charts
     renderMeter("production-metrics-chart", [
-        { label: "Camera work & editing", score: sumCamera / total },
-        { label: "Graphics & text", score: sumGraphics / total },
-        { label: "Audio quality", score: sumAudio / total },
-        { label: "Pacing (overall feel)", score: sumPacing / total }
+        { 
+            label: "Camera work & editing", 
+            score: sumCamera / total,
+            scoresList: activeDataset.map(r => ({ name: `${r.name} ${r.surname}`, score: r.prodCamera }))
+        },
+        { 
+            label: "Graphics & text", 
+            score: sumGraphics / total,
+            scoresList: activeDataset.map(r => ({ name: `${r.name} ${r.surname}`, score: r.prodGraphics }))
+        },
+        { 
+            label: "Audio quality", 
+            score: sumAudio / total,
+            scoresList: activeDataset.map(r => ({ name: `${r.name} ${r.surname}`, score: r.prodAudio }))
+        },
+        { 
+            label: "Pacing (overall feel)", 
+            score: sumPacing / total,
+            scoresList: activeDataset.map(r => {
+                let pacingScore = 5;
+                if (r.prodPacing === "Just right") pacingScore = 5;
+                else if (r.prodPacing === "Slow in places" || r.prodPacing === "Rushed in places") pacingScore = 4;
+                else if (r.prodPacing === "Too slow" || r.prodPacing === "Very rushed") pacingScore = 2;
+                else if (typeof r.prodPacing === 'number') pacingScore = r.prodPacing;
+                return { name: `${r.name} ${r.surname}`, score: pacingScore };
+            })
+        }
     ]);
 
     // Sub-renders with active dataset
@@ -1875,8 +2222,11 @@ function renderMeter(containerId, data) {
         if (item.score < 3.0) colorClass = "danger";
         else if (item.score < 4.0) colorClass = "warning";
 
+        const tooltipText = "Click to see breakdown\n" + item.scoresList.map(s => `${s.name}: ${s.score}★`).join("\n");
+        const escapedScoresJson = encodeURIComponent(JSON.stringify(item.scoresList));
+
         return `
-            <div class="meter-row">
+            <div class="meter-row" style="cursor: pointer;" title="${tooltipText}" onclick="showScoreBreakdown('${item.label}', JSON.parse(decodeURIComponent('${escapedScoresJson}')))">
                 <div class="meter-header">
                     <span>${item.label}</span>
                     <span>${item.score.toFixed(1)} / 5</span>
@@ -1891,31 +2241,53 @@ function renderMeter(containerId, data) {
 
 function renderStoriesAnalytics(responses = surveyResponses) {
     const container = document.getElementById("stories-analytics-container");
-    if (!appConfig.stories || appConfig.stories.length === 0) {
+    
+    const targetDate = document.getElementById("analytics-survey-select")?.value || (surveysList.length > 0 ? surveysList[0].date : (appConfig.date || ""));
+    const surveyConfig = surveysList.find(s => s.date === targetDate) || appConfig;
+
+    if (!surveyConfig.stories || surveyConfig.stories.length === 0) {
         container.innerHTML = `<p style="color: var(--text-muted); text-align: center;">No stories available.</p>`;
         return;
     }
 
-    container.innerHTML = appConfig.stories.map(story => {
+    container.innerHTML = surveyConfig.stories.map(story => {
         // Calculate scores for this story
         let sumOverall = 0, sumProd = 0, sumEng = 0, sumUnd = 0, count = 0;
         let short = 0, right = 0, long = 0;
         const comments = [];
 
+        const overallScoresList = [];
+        const prodScoresList = [];
+        const engScoresList = [];
+        const undScoresList = [];
+
         responses.forEach(r => {
+            const author = r.name && r.surname ? `${r.name} ${r.surname}` : "Anonymous Panelist";
             if (r.stories && r.stories[story.id]) {
                 const s = r.stories[story.id];
-                sumOverall += s.overall !== undefined ? s.overall : (s.quality || 0);
-                sumProd += s.production || 0;
-                sumEng += s.engagement || 0;
-                sumUnd += s.understanding !== undefined ? s.understanding : (s.accuracy || 0);
+                const sOverall = s.overall !== undefined ? s.overall : (s.quality || 0);
+                const sProd = s.production || 0;
+                const sEng = s.engagement || 0;
+                const sUnd = s.understanding !== undefined ? s.understanding : (s.accuracy || 0);
+
+                sumOverall += sOverall;
+                sumProd += sProd;
+                sumEng += sEng;
+                sumUnd += sUnd;
                 count++;
+
+                overallScoresList.push({ name: author, score: sOverall });
+                prodScoresList.push({ name: author, score: sProd });
+                engScoresList.push({ name: author, score: sEng });
+                undScoresList.push({ name: author, score: sUnd });
 
                 if (s.length === "Too Short") short++;
                 else if (s.length === "Just Right") right++;
                 else if (s.length === "Too Long") long++;
 
-                if (s.comments && s.comments.trim()) comments.push(s.comments.trim());
+                if (s.comments && s.comments.trim()) {
+                    comments.push({ text: s.comments.trim(), author: author });
+                }
             }
         });
 
@@ -1923,6 +2295,16 @@ function renderStoriesAnalytics(responses = surveyResponses) {
         const avgProd = count > 0 ? (sumProd / count).toFixed(1) : "0.0";
         const avgEng = count > 0 ? (sumEng / count).toFixed(1) : "0.0";
         const avgUnd = count > 0 ? (sumUnd / count).toFixed(1) : "0.0";
+
+        const tooltipOverall = "Click to see breakdown\n" + overallScoresList.map(s => `${s.name}: ${s.score}★`).join("\n");
+        const tooltipProd = "Click to see breakdown\n" + prodScoresList.map(s => `${s.name}: ${s.score}★`).join("\n");
+        const tooltipEng = "Click to see breakdown\n" + engScoresList.map(s => `${s.name}: ${s.score}★`).join("\n");
+        const tooltipUnd = "Click to see breakdown\n" + undScoresList.map(s => `${s.name}: ${s.score}★`).join("\n");
+
+        const overallEscaped = encodeURIComponent(JSON.stringify(overallScoresList));
+        const prodEscaped = encodeURIComponent(JSON.stringify(prodScoresList));
+        const engEscaped = encodeURIComponent(JSON.stringify(engScoresList));
+        const undEscaped = encodeURIComponent(JSON.stringify(undScoresList));
 
         return `
             <div style="border-bottom: 1px solid var(--border); padding: 1.5rem 0; display: grid; grid-template-columns: 1fr; gap: 1.5rem;">
@@ -1935,19 +2317,19 @@ function renderStoriesAnalytics(responses = surveyResponses) {
                 </div>
                 
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 1rem;">
-                    <div class="stat-card" style="padding: 0.75rem;">
+                    <div class="stat-card" style="padding: 0.75rem; cursor: pointer;" title="${tooltipOverall}" onclick="showScoreBreakdown('${story.title} - Overall Score', JSON.parse(decodeURIComponent('${overallEscaped}')))">
                         <div class="stat-value" style="font-size: 1.3rem;">${avgOverall}</div>
                         <div class="stat-label" style="font-size: 0.75rem;">Overall Score</div>
                     </div>
-                    <div class="stat-card" style="padding: 0.75rem;">
+                    <div class="stat-card" style="padding: 0.75rem; cursor: pointer;" title="${tooltipProd}" onclick="showScoreBreakdown('${story.title} - Production Quality', JSON.parse(decodeURIComponent('${prodEscaped}')))">
                         <div class="stat-value" style="font-size: 1.3rem;">${avgProd}</div>
                         <div class="stat-label" style="font-size: 0.75rem;">Production Quality</div>
                     </div>
-                    <div class="stat-card" style="padding: 0.75rem;">
+                    <div class="stat-card" style="padding: 0.75rem; cursor: pointer;" title="${tooltipEng}" onclick="showScoreBreakdown('${story.title} - Engagement', JSON.parse(decodeURIComponent('${engEscaped}')))">
                         <div class="stat-value" style="font-size: 1.3rem;">${avgEng}</div>
                         <div class="stat-label" style="font-size: 0.75rem;">Engagement</div>
                     </div>
-                    <div class="stat-card" style="padding: 0.75rem;">
+                    <div class="stat-card" style="padding: 0.75rem; cursor: pointer;" title="${tooltipUnd}" onclick="showScoreBreakdown('${story.title} - Understanding', JSON.parse(decodeURIComponent('${undEscaped}')))">
                         <div class="stat-value" style="font-size: 1.3rem;">${avgUnd}</div>
                         <div class="stat-label" style="font-size: 0.75rem;">Understanding</div>
                     </div>
@@ -1961,9 +2343,9 @@ function renderStoriesAnalytics(responses = surveyResponses) {
 
                 ${comments.length > 0 ? `
                     <div>
-                        <h5 style="font-size: 0.85rem; font-weight: 700; margin-bottom: 0.5rem; color: var(--primary);">Story Comments:</h5>
+                        <h5 style="font-size: 0.85rem; font-weight: 700; margin-bottom: 0.5rem; color: var(--primary-text);">Story Comments:</h5>
                         <div class="comments-list">
-                            ${comments.map(c => `<div class="comment-item">${c}</div>`).join("")}
+                            ${comments.map(c => `<div class="comment-item" title="Submitted by: ${c.author}">${c.text}<div class="comment-author">${c.author}</div></div>`).join("")}
                         </div>
                     </div>
                 ` : ''}
@@ -1974,31 +2356,40 @@ function renderStoriesAnalytics(responses = surveyResponses) {
 
 function renderPresentersAnalytics(responses = surveyResponses) {
     const container = document.getElementById("presenters-analytics-container");
-    if (!appConfig.presenters || appConfig.presenters.length === 0) {
+    
+    const targetDate = document.getElementById("analytics-survey-select")?.value || (surveysList.length > 0 ? surveysList[0].date : (appConfig.date || ""));
+    const surveyConfig = surveysList.find(s => s.date === targetDate) || appConfig;
+
+    if (!surveyConfig.presenters || surveyConfig.presenters.length === 0) {
         container.innerHTML = `<p style="color: var(--text-muted); text-align: center;">No presenters.</p>`;
         return;
     }
 
-    container.innerHTML = appConfig.presenters.map(pres => {
+    container.innerHTML = surveyConfig.presenters.map(pres => {
         let sumR = 0, count = 0;
         const explanations = [];
+        const ratingScoresList = [];
 
         responses.forEach(r => {
+            const author = r.name && r.surname ? `${r.name} ${r.surname}` : "Anonymous Panelist";
             if (r.presenters && r.presenters[pres.id]) {
                 const p = r.presenters[pres.id];
                 sumR += p.rating || 0;
                 count++;
+                ratingScoresList.push({ name: author, score: p.rating });
                 if (p.comment && p.comment.trim()) {
-                    explanations.push(p.comment.trim());
+                    explanations.push({ text: p.comment.trim(), author: author });
                 }
             }
         });
 
         const avgR = count > 0 ? (sumR / count).toFixed(1) : "0.0";
+        const tooltipR = "Click to see breakdown\n" + ratingScoresList.map(s => `${s.name}: ${s.score}★`).join("\n");
+        const ratingEscaped = encodeURIComponent(JSON.stringify(ratingScoresList));
 
         return `
             <div style="border-bottom: 1px solid var(--border); padding: 1.5rem 0; display: grid; grid-template-columns: 1fr; gap: 1rem;">
-                <div style="display: flex; gap: 1rem; align-items: center;">
+                <div style="display: flex; gap: 1rem; align-items: center; cursor: pointer;" title="${tooltipR}" onclick="showScoreBreakdown('${pres.name} - Ratings', JSON.parse(decodeURIComponent('${ratingEscaped}')))">
                     <img src="${pres.avatar}" style="width: 50px; height: 50px; border-radius: 50%; object-fit: cover;">
                     <div>
                         <h4 style="font-weight: 700;">${pres.name}</h4>
@@ -2012,7 +2403,7 @@ function renderPresentersAnalytics(responses = surveyResponses) {
                     <div style="margin-top: 0.5rem;">
                         <h5 style="font-size: 0.85rem; font-weight: 700; margin-bottom: 0.5rem; color: var(--secondary);">Why Panelists Rated This Presenter:</h5>
                         <div class="comments-list">
-                            ${explanations.map(e => `<div class="comment-item">${e}</div>`).join("")}
+                            ${explanations.map(e => `<div class="comment-item" title="Submitted by: ${e.author}">${e.text}<div class="comment-author">${e.author}</div></div>`).join("")}
                         </div>
                     </div>
                 ` : ''}
@@ -2026,7 +2417,7 @@ function renderComments(responses = surveyResponses) {
     const improveList = document.getElementById("comments-improve");
     const introList = document.getElementById("comments-intro");
     const suggestionsList = document.getElementById("comments-suggestions");
-
+ 
     const enjoyedHtml = [];
     const improveHtml = [];
     const introHtml = [];
@@ -2035,16 +2426,16 @@ function renderComments(responses = surveyResponses) {
     responses.forEach((r, idx) => {
         const author = r.name && r.surname ? `${r.name} ${r.surname}` : `Panelist #${idx + 1}`;
         if (r.enjoyMost && r.enjoyMost.trim()) {
-            enjoyedHtml.push(`<div class="comment-item">${r.enjoyMost.trim()}<div class="comment-author">${author}</div></div>`);
+            enjoyedHtml.push(`<div class="comment-item" title="Submitted by: ${author}">${r.enjoyMost.trim()}<div class="comment-author">${author}</div></div>`);
         }
         if (r.changeImprove && r.changeImprove.trim()) {
-            improveHtml.push(`<div class="comment-item">${r.changeImprove.trim()}<div class="comment-author">${author}</div></div>`);
+            improveHtml.push(`<div class="comment-item" title="Submitted by: ${author}">${r.changeImprove.trim()}<div class="comment-author">${author}</div></div>`);
         }
         if (r.introComments && r.introComments.trim()) {
-            introHtml.push(`<div class="comment-item">${r.introComments.trim()}<div class="comment-author">${author}</div></div>`);
+            introHtml.push(`<div class="comment-item" title="Submitted by: ${author}">${r.introComments.trim()}<div class="comment-author">${author}</div></div>`);
         }
         if (r.storySuggestions && r.storySuggestions.trim()) {
-            suggestionsHtml.push(`<div class="comment-item">${r.storySuggestions.trim()}<div class="comment-author">${author}</div></div>`);
+            suggestionsHtml.push(`<div class="comment-item" title="Submitted by: ${author}">${r.storySuggestions.trim()}<div class="comment-author">${author}</div></div>`);
         }
     });
 
@@ -2080,4 +2471,154 @@ function clearAnalytics() {
             alert("Failed to clear responses. Please try again.");
         });
     }
+}
+
+// Unique Share Links & Direct Redirection logic
+let directRedirectAttempted = false;
+
+function checkDirectLinkRedirect() {
+    if (!currentUser || directRedirectAttempted) return false;
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const targetDate = urlParams.get('survey') || urlParams.get('date');
+    if (targetDate) {
+        const targetSurvey = surveysList.find(s => s.date === targetDate);
+        if (targetSurvey) {
+            directRedirectAttempted = true;
+            if (targetSurvey.status === 'live' || currentRole === 'admin') {
+                currentSurvey = targetSurvey;
+                restartSurvey();
+                switchView('survey');
+                
+                // Clean parameters from address bar
+                const newUrl = window.location.protocol + "//" + window.location.host + window.location.pathname;
+                window.history.pushState({ path: newUrl }, '', newUrl);
+                return true;
+            } else {
+                showToast(`The requested survey for ${formatActiveEpisodeDate(targetDate)} is currently not active.`, "error");
+            }
+        }
+    }
+    return false;
+}
+
+function showShareLinkDialog(date) {
+    const modal = document.getElementById("share-link-modal");
+    const input = document.getElementById("share-link-input");
+    if (!modal || !input) return;
+
+    const uniqueUrl = `${window.location.origin}${window.location.pathname}?survey=${date}`;
+    input.value = uniqueUrl;
+    modal.style.display = "flex";
+}
+
+function closeShareLinkModal() {
+    document.getElementById("share-link-modal").style.display = "none";
+    
+    // Redirect to survey or keep on admin page based on saved status
+    const statusEl = document.getElementById("survey-status");
+    const status = statusEl ? statusEl.value : "live";
+    
+    if (status === "live") {
+        const selectedDate = document.getElementById("episode-date")?.value || appConfig.date;
+        const surveyData = surveysList.find(s => s.date === selectedDate);
+        if (surveyData) {
+            currentSurvey = surveyData;
+            renderSurveyForms();
+            switchView('survey');
+        } else {
+            switchView('admin');
+        }
+    } else {
+        switchView('admin');
+    }
+}
+
+function copyShareLink() {
+    const input = document.getElementById("share-link-input");
+    if (!input) return;
+
+    input.select();
+    input.setSelectionRange(0, 99999);
+
+    navigator.clipboard.writeText(input.value)
+        .then(() => {
+            alert("Link copied to clipboard!");
+        })
+        .catch(err => {
+            console.error("Failed to copy link:", err);
+            try {
+                document.execCommand("copy");
+                alert("Link copied to clipboard!");
+            } catch (e) {
+                alert("Please copy the link manually.");
+            }
+        });
+}
+
+function shareCurrentAdminSurvey() {
+    const selector = document.getElementById("admin-survey-selector");
+    if (selector && selector.value !== "new") {
+        showShareLinkDialog(selector.value);
+    }
+}
+
+// Custom Premium Toast Notification
+function showToast(message, type = "success") {
+    let container = document.getElementById("toast-container");
+    if (!container) {
+        container = document.createElement("div");
+        container.id = "toast-container";
+        container.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 11000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            pointer-events: none;
+        `;
+        document.body.appendChild(container);
+    }
+
+    const toast = document.createElement("div");
+    toast.style.cssText = `
+        background: var(--bg-card);
+        color: var(--text-main);
+        border: 1px solid var(--border);
+        border-left: 4px solid ${type === "success" ? "var(--success)" : "var(--danger)"};
+        padding: 1rem 1.5rem;
+        border-radius: 8px;
+        box-shadow: var(--shadow);
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        font-weight: 600;
+        font-size: 0.95rem;
+        min-width: 280px;
+        transform: translateX(120%);
+        transition: transform 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55), opacity 0.3s ease;
+        opacity: 0;
+        pointer-events: auto;
+    `;
+    
+    const icon = type === "success" ? '<i class="fa-solid fa-circle-check" style="color: var(--success); font-size: 1.2rem;"></i>' : '<i class="fa-solid fa-circle-exclamation" style="color: var(--danger); font-size: 1.2rem;"></i>';
+    toast.innerHTML = `${icon} <span>${message}</span>`;
+    container.appendChild(toast);
+
+    // Slide in
+    setTimeout(() => {
+        toast.style.transform = "translateX(0)";
+        toast.style.opacity = "1";
+    }, 10);
+
+    // Slide out and remove after 3s
+    setTimeout(() => {
+        toast.style.transform = "translateX(120%)";
+        toast.style.opacity = "0";
+        setTimeout(() => {
+            toast.remove();
+        }, 300);
+    }, 3000);
 }

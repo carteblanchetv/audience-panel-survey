@@ -3,7 +3,8 @@
 :root {
     --primary: #1e3a8a; /* Deep slate blue matching banner */
     --primary-hover: #1e40af;
-    --primary-light: rgba(30, 58, 138, 0.15);
+    --primary-light: rgba(30, 58, 138, 0.30);
+    --primary-text: #60a5fa; /* High-contrast blue text in dark mode */
     --secondary: #0b1c2c; /* Deep navy */
     --accent: #f59e0b;
     --success: #10b981;
@@ -22,6 +23,8 @@
 }
 
 [data-theme="light"] {
+    --primary-light: rgba(30, 58, 138, 0.15);
+    --primary-text: #1e3a8a; /* Deep slate blue for light mode text */
     --bg-main: #f8fafc;
     --bg-card: #ffffff;
     --bg-input: #f1f5f9;
@@ -93,13 +96,13 @@ header {
     gap: 0.75rem;
     font-size: 1.5rem;
     font-weight: 700;
-    background: linear-gradient(135deg, var(--primary), var(--secondary));
+    background: linear-gradient(135deg, var(--primary-text), #38bdf8);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
 }
 
 .logo i {
-    background: linear-gradient(135deg, var(--primary), var(--secondary));
+    background: linear-gradient(135deg, var(--primary), var(--primary-hover));
     -webkit-background-clip: initial;
     -webkit-text-fill-color: initial;
     color: white;
@@ -541,7 +544,7 @@ textarea.form-control {
 .tag-checkbox.active {
     background: var(--primary-light);
     border-color: var(--primary);
-    color: var(--primary);
+    color: var(--primary-text);
 }
 
 /* Stories & Presenters rating layout inside survey */
@@ -706,7 +709,7 @@ textarea.form-control {
 .stat-value {
     font-size: 2.5rem;
     font-weight: 700;
-    color: var(--primary);
+    color: var(--primary-text);
     margin-bottom: 0.5rem;
 }
 
@@ -770,7 +773,7 @@ textarea.form-control {
 .comment-author {
     font-weight: 600;
     font-size: 0.8rem;
-    color: var(--primary);
+    color: var(--primary-text);
     margin-top: 0.25rem;
 }
 
