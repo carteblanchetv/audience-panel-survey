@@ -3,9 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" type="image/jpeg" href="Survey Logo.jpg">
+    <!-- Open Graph / Facebook / WhatsApp Link Preview -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://carte-blanche-survey.web.app/">
+    <meta property="og:title" content="Audience Panel Feedback Survey">
+    <meta property="og:description" content="Official feedback portal for the Carte Blanche Audience Panel.">
+    <meta property="og:image" content="https://carte-blanche-survey.web.app/Survey%20Logo.jpg">
     <title>Audience Panel Feedback Survey</title>
     <!-- FontAwesome for Premium Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
     <!-- Main Stylesheet -->
     <link rel="stylesheet" href="styles.css">
 </head>
@@ -40,20 +48,11 @@
             <div class="card" style="text-align: center; padding: 2.5rem 1.5rem; background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px;">
                 <div class="logo" style="justify-content: center; font-size: 1.8rem; margin-bottom: 2rem; display: flex; gap: 0.5rem;">
                     <i class="fa-solid fa-square-poll-vertical" style="color: white; background: var(--primary); padding: 0.5rem; border-radius: 8px;"></i>
-                    <span style="font-weight: 700; background: linear-gradient(135deg, var(--text-main), var(--primary)); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Survey Portal</span>
+                    <span style="font-weight: 700; background: linear-gradient(135deg, var(--text-main), var(--primary-text)); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Survey Portal</span>
                 </div>
                 
-                <div class="nav-tabs" id="login-tabs" style="margin-bottom: 2rem; justify-content: center; background: var(--bg-input); padding: 0.25rem; border-radius: 9999px; display: none;">
-                    <button type="button" class="nav-btn active" id="login-tab-panelist" onclick="switchLoginTab('panelist')" style="width:50%; justify-content: center;">
-                        <i class="fa-solid fa-user"></i> Panelist Sign-In
-                    </button>
-                    <button type="button" class="nav-btn" id="login-tab-admin" onclick="switchLoginTab('admin')" style="width:50%; justify-content: center;">
-                        <i class="fa-solid fa-user-shield"></i> Admin Access
-                    </button>
-                </div>
-
-                <!-- Panelist Form -->
-                <form id="panelist-login-form" onsubmit="handlePanelistLogin(event)">
+                <!-- Unified Login Form -->
+                <form id="login-form" onsubmit="handleLogin(event)">
                     <div class="form-group" style="text-align: left;">
                         <label for="login-email">Registered Email Address</label>
                         <input type="email" id="login-email" class="form-control" placeholder="e.g. viewer@carteblanche.co.za" required>
@@ -62,21 +61,7 @@
                         Sign In <i class="fa-solid fa-arrow-right-to-bracket"></i>
                     </button>
                     <p style="color: var(--text-muted); font-size: 0.8rem; margin-top: 1.5rem; line-height: 1.4;">
-                        Note: Only pre-approved panelists can sign in. Default demo emails: <br><code>viewer@test.com</code> or <code>panelist@test.com</code>.
-                    </p>
-                </form>
-
-                <!-- Admin Form -->
-                <form id="admin-login-form" onsubmit="handleAdminLogin(event)" style="display: none;">
-                    <div class="form-group" style="text-align: left;">
-                        <label for="login-passcode">Admin Passcode</label>
-                        <input type="password" id="login-passcode" class="form-control" placeholder="Enter admin passcode" required>
-                    </div>
-                    <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center; margin-top: 1rem;">
-                        Access Admin Panel <i class="fa-solid fa-lock-open"></i>
-                    </button>
-                    <p style="color: var(--text-muted); font-size: 0.8rem; margin-top: 1.5rem;">
-                        Demo Passcode: <code>admin123</code>
+                        Note: Only pre-approved audience panel members and administrators can sign in.
                     </p>
                 </form>
             </div>
@@ -84,17 +69,45 @@
 
         <!-- ADMIN PANEL VIEW -->
         <section id="admin-view" class="view-section">
+            <!-- SURVEY SELECTOR -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title"><i class="fa-solid fa-list-check"></i> Manage Surveys</h2>
+                </div>
+                <div class="form-group" style="display: flex; gap: 1rem; align-items: flex-end; flex-wrap: wrap;">
+                    <div style="flex-grow: 1; max-width: 350px;">
+                        <label for="admin-survey-selector">Select Survey to Edit / Manage</label>
+                        <select id="admin-survey-selector" class="form-control" onchange="handleAdminSurveySelect(this.value)">
+                            <option value="new">-- Create New Survey --</option>
+                        </select>
+                    </div>
+                    <button type="button" id="admin-share-link-btn" class="btn btn-secondary" onclick="shareCurrentAdminSurvey()" style="display: none; height: 42px;">
+                        <i class="fa-solid fa-share-nodes"></i> Get Share Link
+                    </button>
+                </div>
+            </div>
+
             <div class="card">
                 <div class="card-header">
                     <h2 class="card-title"><i class="fa-solid fa-calendar-day"></i> Episode Details</h2>
-                    <button class="btn btn-secondary" onclick="loadMockData()">
-                        <i class="fa-solid fa-wand-magic-sparkles"></i> Load Demo Episode
+                    <button class="btn btn-secondary" onclick="clearCreatorFields()">
+                        <i class="fa-solid fa-trash-can"></i> Clear All Fields
                     </button>
                 </div>
-                <div class="form-group">
-                    <label for="episode-date">Episode Date (Sunday)</label>
-                    <input type="date" id="episode-date" class="form-control" style="max-width: 250px;">
-                    <small style="color: var(--text-muted); display: block; margin-top: 0.25rem;">Automatically calculated to the next Sunday, but you can change it.</small>
+                <div class="form-group" style="display: flex; gap: 1rem; flex-wrap: wrap;">
+                    <div style="flex-grow: 1; min-width: 200px;">
+                        <label for="episode-date">Episode Date (Sunday)</label>
+                        <input type="date" id="episode-date" class="form-control">
+                        <small style="color: var(--text-muted); display: block; margin-top: 0.25rem;">Automatically calculated to the next Sunday, but you can change it.</small>
+                    </div>
+                    <div style="width: 200px;">
+                        <label for="survey-status">Survey Status</label>
+                        <select id="survey-status" class="form-control">
+                            <option value="live">Live (Active)</option>
+                            <option value="draft">Draft (Admin Only)</option>
+                            <option value="closed">Closed (Locked)</option>
+                        </select>
+                    </div>
                 </div>
             </div>
 
@@ -108,35 +121,33 @@
                 </div>
                 <p style="color: var(--text-muted); margin-bottom: 1rem;">Add the list of stories for this episode. Upload an image for each story.</p>
                 <div id="stories-container" class="creator-list">
-                    <!-- Dynamic Stories Go Here -->
+                    <!-- Stories inputs injected dynamically in app.js -->
                 </div>
             </div>
 
             <!-- PRESENTERS MANAGEMENT -->
             <div class="card">
                 <div class="card-header">
-                    <h2 class="card-title"><i class="fa-solid fa-users"></i> Presenters & Hosts</h2>
+                    <h2 class="card-title"><i class="fa-solid fa-microphone-lines"></i> Presenters & Hosts</h2>
                     <button class="btn btn-primary" onclick="addPresenterInput()">
                         <i class="fa-solid fa-plus"></i> Add Presenter
                     </button>
                 </div>
-                <p style="color: var(--text-muted); margin-bottom: 1rem;">Add the presenters who appeared in this episode.</p>
+                <p style="color: var(--text-muted); margin-bottom: 1rem;">Select the hosts/presenters appearing in this episode.</p>
                 <div id="presenters-container" class="creator-list">
-                    <!-- Dynamic Presenters Go Here -->
+                    <!-- Presenters inputs injected dynamically in app.js -->
                 </div>
             </div>
 
-            <!-- APPROVED PANELISTS MANAGEMENT -->
+            <!-- PANEL MEMBER WHITELIST -->
             <div class="card">
                 <div class="card-header">
-                    <h2 class="card-title"><i class="fa-solid fa-user-shield"></i> Approved Audience Panelists</h2>
-                    <div style="display: flex; gap: 0.5rem; width: 100%; max-width: 400px;">
-                        <input type="email" id="new-approved-email" class="form-control" placeholder="e.g. viewer@test.com" style="flex-grow: 1;">
-                        <button type="button" class="btn btn-primary" onclick="addApprovedEmail()" style="white-space: nowrap;">
-                            <i class="fa-solid fa-plus"></i> Add
-                        </button>
-                    </div>
+                    <h2 class="card-title"><i class="fa-solid fa-users-gear"></i> Approved Audience Panelists</h2>
                 </div>
+                <form id="whitelist-form" onsubmit="addApprovedEmail(event)" style="display: flex; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap;">
+                    <input type="email" id="whitelist-email" class="form-control" placeholder="panelist@example.com" style="flex-grow: 1; min-width: 200px;" required>
+                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-user-plus"></i> Add Email</button>
+                </form>
                 <p style="color: var(--text-muted); margin-bottom: 1.5rem;">Only users with these email addresses will be allowed to log in and take the survey.</p>
                 <div id="approved-panelists-container" class="tags-container" style="min-height: 40px; background: var(--bg-input); padding: 1rem; border-radius: 8px; border: 1px solid var(--border);">
                     <!-- Dynamically Injected Email Badges -->
@@ -145,9 +156,6 @@
 
             <!-- ACTIONS -->
             <div style="display: flex; gap: 1rem; justify-content: flex-end; margin-bottom: 3rem;">
-                <button class="btn btn-secondary" onclick="resetConfig()">
-                    <i class="fa-solid fa-trash-can"></i> Clear All
-                </button>
                 <button class="btn btn-success" onclick="saveAndPublish()">
                     <i class="fa-solid fa-floppy-disk"></i> Save & Publish Survey
                 </button>
@@ -157,20 +165,14 @@
         <!-- PANELIST DASHBOARD VIEW -->
         <section id="dashboard-view" class="view-section" style="max-width: 900px; margin: 1rem auto;">
             <div class="card" style="padding: 2.5rem 1.5rem; text-align: center;">
-                <h2 style="font-size: 1.8rem; font-weight: 800; margin-bottom: 0.5rem; background: linear-gradient(135deg, var(--text-main), var(--primary)); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Panelist Dashboard</h2>
+                <h2 style="font-size: 1.8rem; font-weight: 800; margin-bottom: 0.5rem; background: linear-gradient(135deg, var(--text-main), var(--primary-text)); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Panelist Dashboard</h2>
                 <p id="dashboard-user-greeting" style="color: var(--text-muted); margin-bottom: 2.5rem; font-weight: 600;">Welcome, panelist!</p>
                 
                 <div style="display: grid; grid-template-columns: 1fr; gap: 2rem; text-align: left;">
                     
-                    <!-- ACTIVE SURVEY CARD -->
-                    <div class="card" style="border: 1px solid var(--primary); background: rgba(0, 82, 204, 0.03); margin-bottom: 0; padding: 2rem;">
-                        <h3 style="display: flex; align-items: center; gap: 0.75rem; font-size: 1.3rem; margin-bottom: 1rem; color: var(--text-main);"><i class="fa-solid fa-play" style="color: var(--primary); font-size: 1.4rem;"></i> Active Feedback Survey</h3>
-                        <p style="color: var(--text-muted); font-size: 1.05rem; margin-bottom: 1.5rem;">
-                            Episode Date: <strong id="dashboard-episode-date" style="color: var(--primary); font-weight: 700;">Loading...</strong>
-                        </p>
-                        <div id="dashboard-active-survey-actions" style="display: flex; gap: 1rem; flex-wrap: wrap;">
-                            <!-- Dynamically generated action buttons -->
-                        </div>
+                    <!-- ACTIVE SURVEYS SECTION -->
+                    <div id="dashboard-active-surveys-container" style="display: flex; flex-direction: column; gap: 1.5rem;">
+                        <!-- Dynamically generated active survey cards go here -->
                     </div>
 
                     <!-- SUBMITTED SURVEYS (EDITABLE) CARD -->
@@ -201,10 +203,44 @@
                 <button type="button" onclick="closePastSurveyModal()" style="position: absolute; top: 1.25rem; right: 1.25rem; border: none; background: transparent; color: var(--text-muted); font-size: 1.8rem; cursor: pointer; transition: color 0.2s;" onmouseover="this.style.color='var(--danger)'" onmouseout="this.style.color='var(--text-muted)'">
                     <i class="fa-solid fa-circle-xmark"></i>
                 </button>
-                <h2 id="past-modal-title" style="margin-bottom: 1.5rem; color: var(--primary); font-weight: 800; border-bottom: 2px solid var(--border); padding-bottom: 0.75rem;">Survey Responses</h2>
+                <h2 id="past-modal-title" style="margin-bottom: 1.5rem; color: var(--primary-text); font-weight: 800; border-bottom: 2px solid var(--border); padding-bottom: 0.75rem;">Survey Responses</h2>
                 <div id="past-modal-content" style="display: flex; flex-direction: column; gap: 1.5rem; color: var(--text-main);">
                     <!-- Dynamically Injected Read-Only Responses -->
                 </div>
+            </div>
+        </div>
+
+        <!-- SCORE BREAKDOWN MODAL -->
+        <div id="score-breakdown-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.85); z-index: 10000; align-items: center; justify-content: center; padding: 1.5rem; backdrop-filter: blur(10px);">
+            <div class="card" style="width: 100%; max-width: 450px; max-height: 80vh; overflow-y: auto; margin-bottom: 0; position: relative; padding: 2rem; border: 1px solid var(--border);">
+                <button type="button" onclick="closeScoreBreakdownModal()" style="position: absolute; top: 1rem; right: 1rem; border: none; background: transparent; color: var(--text-muted); font-size: 1.5rem; cursor: pointer; transition: color 0.2s;" onmouseover="this.style.color='var(--danger)'" onmouseout="this.style.color='var(--text-muted)'">
+                    <i class="fa-solid fa-circle-xmark"></i>
+                </button>
+                <h3 id="breakdown-modal-title" style="margin-bottom: 1.5rem; color: var(--primary-text); font-weight: 800; border-bottom: 2px solid var(--border); padding-bottom: 0.5rem; font-size: 1.25rem;">Score Breakdown</h3>
+                <div id="breakdown-modal-content" style="display: flex; flex-direction: column; gap: 0.75rem;">
+                    <!-- Dynamically populated panelist scores -->
+                </div>
+            </div>
+        </div>
+
+        <!-- SHARE LINK MODAL -->
+        <div id="share-link-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.85); z-index: 10000; align-items: center; justify-content: center; padding: 1.5rem; backdrop-filter: blur(10px);">
+            <div class="card" style="width: 100%; max-width: 500px; max-height: 80vh; overflow-y: auto; margin-bottom: 0; position: relative; padding: 2.5rem; border: 1px solid var(--border); text-align: center;">
+                <button type="button" onclick="closeShareLinkModal()" style="position: absolute; top: 1rem; right: 1rem; border: none; background: transparent; color: var(--text-muted); font-size: 1.5rem; cursor: pointer; transition: color 0.2s;" onmouseover="this.style.color='var(--danger)'" onmouseout="this.style.color='var(--text-muted)'">
+                    <i class="fa-solid fa-circle-xmark"></i>
+                </button>
+                <div style="font-size: 3rem; color: var(--success); margin-bottom: 1rem;">
+                    <i class="fa-solid fa-circle-check"></i>
+                </div>
+                <h3 style="margin-bottom: 0.5rem; color: var(--text-main); font-weight: 800; font-size: 1.4rem;">Survey Published Successfully!</h3>
+                <p style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 1.5rem;">Here is the unique link for panelists to access this specific survey directly:</p>
+                <div style="display: flex; gap: 0.5rem; background: var(--bg-input); border: 1px solid var(--border); padding: 0.75rem 1rem; border-radius: 8px; align-items: center; margin-bottom: 1.5rem;">
+                    <input type="text" id="share-link-input" readonly style="background: transparent; border: none; color: var(--primary-text); font-weight: 600; font-size: 0.95rem; flex-grow: 1; outline: none; cursor: default;">
+                    <button type="button" onclick="copyShareLink()" class="btn btn-primary" style="padding: 0.5rem 1rem; font-size: 0.85rem;">
+                        <i class="fa-solid fa-copy"></i> Copy
+                    </button>
+                </div>
+                <button type="button" onclick="closeShareLinkModal()" class="btn btn-secondary" style="width: 100%;">Close</button>
             </div>
         </div>
 
@@ -213,7 +249,7 @@
             <div class="card" id="survey-form-card">
                 <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; margin-bottom: 2rem; background: var(--primary-light); padding: 1.25rem; border-radius: 12px; border-top: 4px solid var(--primary); gap: 0.4rem;">
                     <span style="font-weight: 600; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted);">Feedback Survey for Episode</span>
-                    <strong id="survey-episode-date" style="font-size: 1.8rem; font-weight: 800; color: var(--primary);">Loading...</strong>
+                    <strong id="survey-episode-date" style="font-size: 1.8rem; font-weight: 800; color: var(--primary-text);">Loading...</strong>
                 </div>
 
                 <div class="survey-progress-bar">
@@ -570,6 +606,12 @@
                             <option value="month">Entire Month</option>
                         </select>
                     </div>
+                    <div style="display: flex; flex-direction: column; gap: 0.25rem;" id="analytics-survey-select-container">
+                        <label for="analytics-survey-select" style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600;">Select Episode Survey</label>
+                        <select id="analytics-survey-select" class="form-control" onchange="handleAnalyticsFilterChange()" style="padding: 0.4rem 1.5rem 0.4rem 0.8rem; font-size: 0.9rem; min-width: 160px; height: auto;">
+                            <!-- Injected dynamically in app.js -->
+                        </select>
+                    </div>
                     <div style="display: flex; flex-direction: column; gap: 0.25rem;" id="analytics-month-select-container">
                         <label for="analytics-month-select" style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600;">Select Month</label>
                         <select id="analytics-month-select" class="form-control" onchange="handleAnalyticsFilterChange()" style="padding: 0.4rem 1.5rem 0.4rem 0.8rem; font-size: 0.9rem; min-width: 160px; height: auto;">
@@ -654,7 +696,7 @@
                 <div style="display: grid; grid-template-columns: 1fr; gap: 1.5rem;">
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
                         <div>
-                            <h3 style="font-size: 1rem; margin-bottom: 0.5rem; color: var(--primary);">What they enjoyed most:</h3>
+                            <h3 style="font-size: 1rem; margin-bottom: 0.5rem; color: var(--primary-text);">What they enjoyed most:</h3>
                             <div class="comments-list" id="comments-enjoyed"></div>
                         </div>
                         <div>
