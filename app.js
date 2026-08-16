@@ -537,8 +537,10 @@ function updateAdminSurveySelector() {
 
 function handleAdminSurveySelect(surveyDate) {
     const shareBtn = document.getElementById("admin-share-link-btn");
+    const deleteBtn = document.getElementById("admin-delete-survey-btn");
     if (surveyDate === "new") {
         if (shareBtn) shareBtn.style.display = "none";
+        if (deleteBtn) deleteBtn.style.display = "none";
         calculateNextSunday();
         appConfig.stories = [];
         appConfig.presenters = [];
@@ -547,6 +549,7 @@ function handleAdminSurveySelect(surveyDate) {
         renderConfigForms();
     } else {
         if (shareBtn) shareBtn.style.display = "inline-flex";
+        if (deleteBtn) deleteBtn.style.display = "inline-flex";
         const survey = surveysList.find(s => s.date === surveyDate);
         if (survey) {
             appConfig.date = survey.date;
@@ -2713,6 +2716,38 @@ function shareCurrentAdminSurvey() {
     const selector = document.getElementById("admin-survey-selector");
     if (selector && selector.value !== "new") {
         showShareLinkDialog(selector.value);
+    }
+}
+
+function deleteCurrentAdminSurvey() {
+    const selector = document.getElementById("admin-survey-selector");
+    if (!selector) return;
+    const surveyDate = selector.value;
+    if (surveyDate === "new") return;
+
+    if (confirm(`WARNING: Are you sure you want to delete the survey for ${formatActiveEpisodeDate(surveyDate)}? This will delete the survey structure and ALL associated response data. This cannot be undone.`)) {
+        // Delete survey config
+        db.collection("surveys").doc(surveyDate).delete()
+            .then(() => {
+                // Delete associated responses
+                return db.collection("responses").where("date", "==", surveyDate).get();
+            })
+            .then((querySnapshot) => {
+                const batch = db.batch();
+                querySnapshot.forEach((doc) => {
+                    batch.delete(doc.ref);
+                });
+                return batch.commit();
+            })
+            .then(() => {
+                showToast("Survey and all associated responses deleted successfully!", "success");
+                selector.value = "new";
+                handleAdminSurveySelect("new");
+            })
+            .catch(err => {
+                console.error("Error deleting survey:", err);
+                showToast("Failed to delete survey. Please try again.", "error");
+            });
     }
 }
 
