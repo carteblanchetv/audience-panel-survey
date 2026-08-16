@@ -863,6 +863,71 @@ function saveAndPublish() {
     }
 }
 
+function previewSurvey() {
+    try {
+        const dateInput = document.getElementById("episode-date");
+        if (!dateInput) {
+            throw new Error("Cannot find episode-date input element.");
+        }
+        const dateVal = dateInput.value;
+        if (!dateVal) {
+            throw new Error("Please select an episode date.");
+        }
+
+        // Process stories
+        const stories = [];
+        const storyCards = document.querySelectorAll("#stories-container .creator-card");
+        storyCards.forEach(card => {
+            const id = card.id;
+            const titleEl = card.querySelector(".story-title");
+            const descEl = card.querySelector(".story-desc");
+            const imgDataEl = card.querySelector(".story-image-data");
+
+            if (!titleEl || !descEl || !imgDataEl) {
+                throw new Error("Missing input elements in story card with ID: " + id);
+            }
+
+            const title = titleEl.value;
+            const description = descEl.value;
+            const image = imgDataEl.value || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='200'><rect width='100%' height='100%' fill='%23334155'/><text x='50%25' y='50%25' fill='white' dominant-baseline='middle' text-anchor='middle'>No Image</text></svg>";
+            stories.push({ id, title, description, image });
+        });
+
+        // Process presenters
+        const presenters = [];
+        const presCards = document.querySelectorAll("#presenters-container .creator-card");
+        presCards.forEach(card => {
+            const id = card.id;
+            const nameEl = card.querySelector(".pres-name");
+            const avatarEl = card.querySelector(".pres-avatar-data");
+
+            if (!nameEl || !avatarEl) {
+                throw new Error("Missing input elements in presenter card with ID: " + id);
+            }
+
+            const name = nameEl.value;
+            const avatar = avatarEl.value || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100'><rect width='100%' height='100%' fill='%23334155'/><text x='50%25' y='50%25' fill='white' dominant-baseline='middle' text-anchor='middle'>Avatar</text></svg>";
+            presenters.push({ id, name, avatar });
+        });
+
+        const previewData = {
+            date: dateVal,
+            stories: stories,
+            presenters: presenters,
+            status: 'live'
+        };
+
+        // Load as active survey in wizard preview
+        currentSurvey = previewData;
+        restartSurvey();
+        switchView('survey');
+        showToast("Previewing survey... Click 'Admin Panel' in the top navigation to return and edit.", "info");
+
+    } catch (error) {
+        showToast("Error generating preview: " + error.message, "error");
+    }
+}
+
 // Load Mock Data helper
 function loadMockData() {
     if (confirm("This will replace current editor data with demo Carte Blanche data. Proceed?")) {
