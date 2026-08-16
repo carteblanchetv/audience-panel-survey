@@ -2456,19 +2456,92 @@ function renderEmptyCharts() {
     document.getElementById("comments-suggestions").innerHTML = `<p style="color: var(--text-muted); padding: 1rem 0;">No data yet.</p>`;
 }
 
-function clearAnalytics() {
-    if (confirm("Are you sure you want to clear all responses? This will reset the statistics.")) {
-        db.collection("responses").get().then((querySnapshot) => {
+function openClearDataModal() {
+    const modal = document.getElementById("clear-data-modal");
+    const epBtn = document.getElementById("clear-episode-btn");
+    const monthBtn = document.getElementById("clear-month-btn");
+    if (!modal) return;
+
+    const selectedSurveyDate = document.getElementById("analytics-survey-select")?.value || "";
+    const selectedMonth = document.getElementById("analytics-month-select")?.value || "";
+
+    if (epBtn) {
+        if (selectedSurveyDate) {
+            epBtn.style.display = "inline-flex";
+            epBtn.innerHTML = `<i class="fa-solid fa-calendar-day"></i> Clear Episode: ${formatActiveEpisodeDate(selectedSurveyDate)}`;
+        } else {
+            epBtn.style.display = "none";
+        }
+    }
+
+    if (monthBtn) {
+        if (selectedMonth) {
+            monthBtn.style.display = "inline-flex";
+            const [y, m] = selectedMonth.split("-");
+            const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+            const monthName = months[parseInt(m, 10) - 1] || "";
+            monthBtn.innerHTML = `<i class="fa-solid fa-calendar-days"></i> Clear Month: ${monthName} ${y}`;
+        } else {
+            monthBtn.style.display = "none";
+        }
+    }
+
+    modal.style.display = "flex";
+}
+
+function closeClearDataModal() {
+    document.getElementById("clear-data-modal").style.display = "none";
+}
+
+function executeClearData(scope) {
+    const selectedSurveyDate = document.getElementById("analytics-survey-select")?.value || "";
+    const selectedMonth = document.getElementById("analytics-month-select")?.value || "";
+
+    let confirmMsg = "";
+    let queryRef = db.collection("responses");
+
+    if (scope === 'episode') {
+        if (!selectedSurveyDate) {
+            showToast("No episode selected.", "error");
+            return;
+        }
+        confirmMsg = `Are you sure you want to delete all responses for the episode: ${formatActiveEpisodeDate(selectedSurveyDate)}? This cannot be undone.`;
+        queryRef = queryRef.where("date", "==", selectedSurveyDate);
+    } else if (scope === 'month') {
+        if (!selectedMonth) {
+            showToast("No month selected.", "error");
+            return;
+        }
+        const [y, m] = selectedMonth.split("-");
+        const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+        const monthName = months[parseInt(m, 10) - 1] || "";
+        confirmMsg = `Are you sure you want to delete all responses for the month of ${monthName} ${y}? This cannot be undone.`;
+        
+        const nextMonth = m === "12" ? "01" : String(parseInt(m, 10) + 1).padStart(2, '0');
+        const nextYear = m === "12" ? String(parseInt(y, 10) + 1) : y;
+        queryRef = queryRef.where("date", ">=", selectedMonth).where("date", "<", `${nextYear}-${nextMonth}`);
+    } else {
+        confirmMsg = "WARNING: Are you sure you want to delete ALL survey responses across all episodes and months? This cannot be undone.";
+    }
+
+    if (confirm(confirmMsg)) {
+        closeClearDataModal();
+        
+        queryRef.get().then((querySnapshot) => {
+            if (querySnapshot.empty) {
+                showToast("No responses found for the selected scope.", "info");
+                return;
+            }
             const batch = db.batch();
             querySnapshot.forEach((doc) => {
                 batch.delete(doc.ref);
             });
-            return batch.commit();
-        }).then(() => {
-            alert("All responses cleared from the cloud.");
+            return batch.commit().then(() => {
+                showToast("Selected survey data cleared successfully!", "success");
+            });
         }).catch(err => {
-            console.error("Error clearing responses from cloud:", err);
-            alert("Failed to clear responses. Please try again.");
+            console.error("Error clearing responses:", err);
+            showToast("Failed to clear data. Please try again.", "error");
         });
     }
 }
