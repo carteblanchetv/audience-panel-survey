@@ -22,6 +22,7 @@ let currentSurvey = null;
 let surveyResponses = [];
 let activeSurveyStep = 1;
 const TOTAL_SURVEY_STEPS = 5;
+let isPreviewMode = false;
 
 // Authentication State
 let currentUser = null;
@@ -579,6 +580,9 @@ function updateAnalyticsSurveySelector() {
 
 // Switching View Tabs
 function switchView(viewName) {
+    if (viewName !== 'survey') {
+        isPreviewMode = false;
+    }
     if (!currentUser && viewName !== 'login') {
         switchView('login');
         return;
@@ -918,6 +922,7 @@ function previewSurvey() {
         };
 
         // Load as active survey in wizard preview
+        isPreviewMode = true;
         currentSurvey = previewData;
         restartSurvey();
         switchView('survey');
@@ -1220,6 +1225,7 @@ function surveyNavigate(direction) {
 }
 
 function validateCurrentStep() {
+    if (isPreviewMode) return true;
     const currentStepDiv = document.querySelector(`.survey-step[data-step="${activeSurveyStep}"]`);
     let valid = true;
     let missingFields = [];
@@ -1306,6 +1312,11 @@ function validateCurrentStep() {
 // Submit Survey Form Handler
 function handleSurveySubmit(event) {
     event.preventDefault();
+    if (isPreviewMode) {
+        showToast("Preview completed! Returning to Admin Panel.", "success");
+        switchView('admin');
+        return;
+    }
     if (!validateCurrentStep()) {
         return;
     }
@@ -1822,6 +1833,7 @@ function renderDashboard() {
 }
 
 function startSurveyWizard(date) {
+    isPreviewMode = false;
     isEditing = false;
     currentSurvey = surveysList.find(s => s.date === date);
     if (!currentSurvey) {
@@ -1833,6 +1845,7 @@ function startSurveyWizard(date) {
 }
 
 function resumeDraftSurvey(date) {
+    isPreviewMode = false;
     isEditing = false;
     currentSurvey = surveysList.find(s => s.date === date);
     if (!currentSurvey) {
@@ -1852,6 +1865,7 @@ function startFreshSurvey(date) {
 }
 
 function startEditingSurvey(date) {
+    isPreviewMode = false;
     isEditing = true;
     currentSurvey = surveysList.find(s => s.date === date);
     if (!currentSurvey) {
@@ -2624,6 +2638,7 @@ function checkDirectLinkRedirect() {
         if (targetSurvey) {
             directRedirectAttempted = true;
             if (targetSurvey.status === 'live' || currentRole === 'admin') {
+                isPreviewMode = false;
                 currentSurvey = targetSurvey;
                 restartSurvey();
                 switchView('survey');
