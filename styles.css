@@ -323,15 +323,126 @@ textarea.form-control {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 0.75rem;
+}
+
+.story-header-left {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.story-drag-handle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+    cursor: grab;
+    padding: 0.25rem 0.35rem;
+    border-radius: 6px;
+    font-size: 1rem;
+    transition: color 0.15s ease, background-color 0.15s ease;
+    user-select: none;
+}
+
+.story-drag-handle:hover {
+    color: var(--text-main);
+    background: var(--bg-input);
+}
+
+.story-drag-handle:active {
+    cursor: grabbing;
+}
+
+.story-order-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--primary-light);
+    color: var(--primary-text);
+    border: 1px solid var(--primary);
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 0.15rem 0.55rem;
+    border-radius: 9999px;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+
+.story-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-shrink: 0;
+}
+
+.order-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg-input);
+    color: var(--text-main);
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.order-btn:hover:not(:disabled) {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: white;
+}
+
+.order-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.creator-card.dragging {
+    opacity: 0.45;
+    border-style: dashed;
+    border-color: var(--primary-text);
+}
+
+.creator-card.drag-over {
+    border-color: var(--primary-text);
+    box-shadow: 0 0 0 2px var(--primary-text), var(--shadow);
+    transform: translateY(-2px);
+}
+
+.creator-card.story-reordered {
+    animation: storyHighlight 0.6s ease-out;
+}
+
+@keyframes storyHighlight {
+    0% {
+        border-color: var(--primary-text);
+        box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.35);
+    }
+    100% {
+        border-color: var(--border);
+        box-shadow: none;
+    }
 }
 
 .creator-card .remove-btn {
     background: none;
     border: none;
     color: var(--danger);
-    font-size: 1.2rem;
+    font-size: 1.15rem;
     cursor: pointer;
-    padding: 0.2rem;
+    padding: 0.25rem 0.35rem;
+    border-radius: 6px;
+    transition: background-color 0.15s ease;
+}
+
+.creator-card .remove-btn:hover {
+    background: rgba(239, 68, 68, 0.12);
 }
 
 .image-preview-container {

@@ -14,7 +14,8 @@ const db = firebase.firestore();
 let appConfig = {
     date: "",
     stories: [],
-    presenters: []
+    presenters: [],
+    extensions: []
 };
 let surveysList = [];
 let currentSurvey = null;
@@ -41,6 +42,53 @@ const PRE_POPULATED_PANELISTS = {
 let isEditing = false;
 let userDrafts = {};
 let draftsListener = null;
+
+// Per-User Extension Helpers
+function normalizeExtensions(extensions) {
+    if (!extensions) return [];
+    if (Array.isArray(extensions)) {
+        return extensions.filter(e => e && e.email && e.deadline);
+    }
+    if (typeof extensions === 'object') {
+        return Object.entries(extensions).map(([email, val]) => {
+            if (typeof val === 'object' && val !== null) {
+                return { email: email.toLowerCase(), deadline: val.deadline || val };
+            }
+            return { email: email.toLowerCase(), deadline: val };
+        });
+    }
+    return [];
+}
+
+function getUserExtension(survey, email) {
+    if (!survey || !survey.extensions || !email) return null;
+    const emailLower = email.trim().toLowerCase();
+    const list = normalizeExtensions(survey.extensions);
+    const ext = list.find(e => (e.email || "").trim().toLowerCase() === emailLower);
+    if (!ext || !ext.deadline) return null;
+    const deadlineDate = new Date(ext.deadline);
+    if (isNaN(deadlineDate.getTime())) return null;
+    return {
+        email: emailLower,
+        deadline: deadlineDate,
+        rawDeadline: ext.deadline,
+        active: new Date() <= deadlineDate
+    };
+}
+
+function isUserExtendedForSurvey(survey, email) {
+    const ext = getUserExtension(survey, email);
+    return ext ? ext.active : false;
+}
+
+function formatExtensionDeadline(dateObjOrStr) {
+    if (!dateObjOrStr) return "";
+    const d = new Date(dateObjOrStr);
+    if (isNaN(d.getTime())) return "";
+    const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    return `${weekdays[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
+}
 
 // Default Mock/Demo Data
 const MOCK_STORIES = [
@@ -153,6 +201,7 @@ document.addEventListener("DOMContentLoaded", () => {
     loadFromLocalStorage();
     setupInteractiveWidgets();
     renderConfigForms();
+    renderExtensionsAdmin();
     renderSurveyForms();
     renderAnalytics();
     checkSession();
@@ -526,7 +575,10 @@ function updateAdminSurveySelector() {
     const currentVal = selector.value;
     let html = '<option value="new">-- Create New Survey --</option>';
     surveysList.forEach(survey => {
-        html += `<option value="${survey.date}">Episode: ${formatActiveEpisodeDate(survey.date)} (${survey.status ? survey.status.toUpperCase() : 'LIVE'})</option>`;
+        const normExts = normalizeExtensions(survey.extensions);
+        const extCount = normExts.length;
+        const extLabel = extCount > 0 ? ` [${extCount} Extension${extCount > 1 ? 's' : ''}]` : '';
+        html += `<option value="${survey.date}">Episode: ${formatActiveEpisodeDate(survey.date)} (${survey.status ? survey.status.toUpperCase() : 'LIVE'})${extLabel}</option>`;
     });
     selector.innerHTML = html;
     if (currentVal && Array.from(selector.options).some(opt => opt.value === currentVal)) {
@@ -541,9 +593,11 @@ function handleAdminSurveySelect(surveyDate) {
         calculateNextSunday();
         appConfig.stories = [];
         appConfig.presenters = [];
+        appConfig.extensions = [];
         const statusEl = document.getElementById("survey-status");
         if (statusEl) statusEl.value = "live";
         renderConfigForms();
+        renderExtensionsAdmin();
     } else {
         if (shareBtn) shareBtn.style.display = "inline-flex";
         const survey = surveysList.find(s => s.date === surveyDate);
@@ -551,11 +605,13 @@ function handleAdminSurveySelect(surveyDate) {
             appConfig.date = survey.date;
             appConfig.stories = survey.stories || [];
             appConfig.presenters = survey.presenters || [];
+            appConfig.extensions = normalizeExtensions(survey.extensions);
             const dateEl = document.getElementById("episode-date");
             if (dateEl) dateEl.value = survey.date;
             const statusEl = document.getElementById("survey-status");
             if (statusEl) statusEl.value = survey.status || "live";
             renderConfigForms();
+            renderExtensionsAdmin();
         }
     }
 }
@@ -615,6 +671,8 @@ function switchView(viewName) {
 }
 
 // Admin Creators Interface
+let draggedStoryCard = null;
+
 function addStoryInput(storyData = null) {
     const container = document.getElementById("stories-container");
     const storyId = storyData ? storyData.id : "story_" + Date.now() + "_" + Math.random().toString(36).substr(2, 9);
@@ -622,26 +680,41 @@ function addStoryInput(storyData = null) {
     const card = document.createElement("div");
     card.className = "creator-card animate-fade-in";
     card.id = storyId;
+    card.setAttribute("draggable", "false");
     
     card.innerHTML = `
         <div class="creator-card-header">
-            <h4 style="font-weight: 700;">Story Details</h4>
-            <button type="button" class="remove-btn" onclick="removeCreatorItem('${storyId}', 'story')">
-                <i class="fa-solid fa-trash"></i>
-            </button>
+            <div class="story-header-left">
+                <span class="story-drag-handle" title="Drag to reorder">
+                    <i class="fa-solid fa-grip-vertical"></i>
+                </span>
+                <span class="story-order-badge">#1</span>
+                <h4 style="font-weight: 700;">Story Details</h4>
+            </div>
+            <div class="story-card-actions">
+                <button type="button" class="order-btn move-story-up" onclick="moveStoryCard('${storyId}', -1)" title="Move earlier (aired before)" aria-label="Move story earlier">
+                    <i class="fa-solid fa-arrow-up"></i>
+                </button>
+                <button type="button" class="order-btn move-story-down" onclick="moveStoryCard('${storyId}', 1)" title="Move later (aired after)" aria-label="Move story later">
+                    <i class="fa-solid fa-arrow-down"></i>
+                </button>
+                <button type="button" class="remove-btn" onclick="removeCreatorItem('${storyId}', 'story')" title="Remove story" aria-label="Remove story">
+                    <i class="fa-solid fa-trash"></i>
+                </button>
+            </div>
         </div>
         <div class="form-group">
             <label>Story Title</label>
-            <input type="text" class="form-control story-title" placeholder="e.g. Coal Crisis Expose" value="${storyData ? storyData.title : ''}" required>
+            <input type="text" class="form-control story-title" placeholder="e.g. Coal Crisis Expose" required>
         </div>
         <div class="form-group">
             <label>Short Description</label>
-            <textarea class="form-control story-desc" placeholder="Brief outline..." required>${storyData ? storyData.description : ''}</textarea>
+            <textarea class="form-control story-desc" placeholder="Brief outline..." required></textarea>
         </div>
         <div class="form-group">
             <label>Story Image</label>
             <input type="file" class="form-control story-image-file" accept="image/*" onchange="handleImageUpload(event, '${storyId}')">
-            <input type="hidden" class="story-image-data" value="${storyData ? storyData.image : ''}">
+            <input type="hidden" class="story-image-data" value="">
         </div>
         <div class="image-preview-container" id="preview-${storyId}">
             ${storyData && storyData.image ? `<img src="${storyData.image}">` : `
@@ -652,7 +725,145 @@ function addStoryInput(storyData = null) {
             `}
         </div>
     `;
+
+    if (storyData) {
+        card.querySelector(".story-title").value = storyData.title || "";
+        card.querySelector(".story-desc").value = storyData.description || "";
+        card.querySelector(".story-image-data").value = storyData.image || "";
+    }
+
+    attachStoryDragHandlers(card);
     container.appendChild(card);
+    updateStoryOrderUI();
+}
+
+function attachStoryDragHandlers(card) {
+    const handle = card.querySelector(".story-drag-handle");
+    if (handle) {
+        handle.addEventListener("mousedown", () => {
+            card.setAttribute("draggable", "true");
+            window.addEventListener("mouseup", () => {
+                card.setAttribute("draggable", "false");
+            }, { once: true });
+        });
+    }
+
+    card.addEventListener("dragstart", (e) => {
+        if (card.getAttribute("draggable") !== "true") {
+            e.preventDefault();
+            return;
+        }
+        draggedStoryCard = card;
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", card.id);
+        requestAnimationFrame(() => card.classList.add("dragging"));
+    });
+
+    card.addEventListener("dragend", () => {
+        card.classList.remove("dragging");
+        card.setAttribute("draggable", "false");
+        document.querySelectorAll("#stories-container .creator-card.drag-over").forEach(c => c.classList.remove("drag-over"));
+        draggedStoryCard = null;
+    });
+
+    card.addEventListener("dragover", (e) => {
+        if (!draggedStoryCard || draggedStoryCard === card) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        if (!card.classList.contains("drag-over")) {
+            document.querySelectorAll("#stories-container .creator-card.drag-over").forEach(c => c.classList.remove("drag-over"));
+            card.classList.add("drag-over");
+        }
+    });
+
+    card.addEventListener("dragleave", (e) => {
+        if (!draggedStoryCard) return;
+        if (!card.contains(e.relatedTarget)) {
+            card.classList.remove("drag-over");
+        }
+    });
+
+    card.addEventListener("drop", (e) => {
+        if (!draggedStoryCard || draggedStoryCard === card) return;
+        e.preventDefault();
+        card.classList.remove("drag-over");
+
+        const container = document.getElementById("stories-container");
+        if (!container) return;
+
+        const cards = Array.from(container.querySelectorAll(".creator-card"));
+        const fromIndex = cards.indexOf(draggedStoryCard);
+        const toIndex = cards.indexOf(card);
+        if (fromIndex === -1 || toIndex === -1 || fromIndex === toIndex) return;
+
+        if (fromIndex < toIndex) {
+            container.insertBefore(draggedStoryCard, card.nextSibling);
+        } else {
+            container.insertBefore(draggedStoryCard, card);
+        }
+
+        updateStoryOrderUI();
+        highlightMovedStory(draggedStoryCard);
+    });
+}
+
+function moveStoryCard(storyId, direction) {
+    const container = document.getElementById("stories-container");
+    if (!container) return;
+
+    const cards = Array.from(container.querySelectorAll(".creator-card"));
+    const currentIndex = cards.findIndex(c => c.id === storyId);
+    const targetIndex = currentIndex + direction;
+
+    if (currentIndex === -1 || targetIndex < 0 || targetIndex >= cards.length) return;
+
+    const card = cards[currentIndex];
+    const targetCard = cards[targetIndex];
+
+    if (direction < 0) {
+        container.insertBefore(card, targetCard);
+    } else {
+        container.insertBefore(card, targetCard.nextSibling);
+    }
+
+    updateStoryOrderUI();
+    highlightMovedStory(card);
+
+    const movedBtn = card.querySelector(direction < 0 ? ".move-story-up" : ".move-story-down");
+    if (movedBtn && !movedBtn.disabled) {
+        movedBtn.focus();
+    }
+}
+
+function updateStoryOrderUI() {
+    const container = document.getElementById("stories-container");
+    if (!container) return;
+
+    const cards = Array.from(container.querySelectorAll(".creator-card"));
+    const total = cards.length;
+
+    cards.forEach((card, index) => {
+        const badge = card.querySelector(".story-order-badge");
+        if (badge) {
+            badge.textContent = `#${index + 1}`;
+            badge.title = `Aired order: Story ${index + 1} of ${total}`;
+        }
+
+        const upBtn = card.querySelector(".move-story-up");
+        const downBtn = card.querySelector(".move-story-down");
+        if (upBtn) upBtn.disabled = index === 0;
+        if (downBtn) downBtn.disabled = index === total - 1;
+    });
+}
+
+function highlightMovedStory(card) {
+    if (!card) return;
+    card.classList.remove("story-reordered");
+    void card.offsetWidth; // trigger reflow to restart animation
+    card.classList.add("story-reordered");
+    setTimeout(() => {
+        card.classList.remove("story-reordered");
+    }, 650);
 }
 
 function addPresenterInput(presData = null) {
@@ -720,7 +931,11 @@ function handlePresenterChange(selectElement, presId) {
 }
 
 function removeCreatorItem(id, type) {
-    document.getElementById(id).remove();
+    const el = document.getElementById(id);
+    if (el) el.remove();
+    if (type === 'story') {
+        updateStoryOrderUI();
+    }
 }
 
 function compressAndResizeImage(file, maxWidth, maxHeight, quality, callback) {
@@ -839,7 +1054,8 @@ function saveAndPublish() {
             date: appConfig.date,
             stories: appConfig.stories,
             presenters: appConfig.presenters,
-            status: status
+            status: status,
+            extensions: appConfig.extensions || []
         };
 
         db.collection("surveys").doc(surveyData.date).set(surveyData)
@@ -861,6 +1077,122 @@ function saveAndPublish() {
         console.error("Save failed:", error);
         alert("Error saving survey: " + error.message);
     }
+}
+
+// Per-User Extensions Admin Management
+function renderExtensionsAdmin() {
+    const card = document.getElementById("extensions-admin-card");
+    if (!card) return;
+
+    // Populate panelist dropdown
+    const select = document.getElementById("extension-panelist-select");
+    if (select) {
+        let opts = `<option value="">-- Choose Approved Panelist --</option>`;
+        approvedEmails.forEach(email => {
+            if (ADMIN_EMAILS[email]) return; // Skip admin emails
+            const profile = PRE_POPULATED_PANELISTS[email];
+            const name = profile ? `${profile.name} ${profile.surname} (${email})` : email;
+            opts += `<option value="${email}">${name}</option>`;
+        });
+        select.innerHTML = opts;
+    }
+
+    // Set default deadline date in input if not set: default to Sunday + 12 days (next Friday) or Episode Date + 12 days
+    const deadlineInput = document.getElementById("extension-deadline-input");
+    if (deadlineInput && !deadlineInput.value) {
+        const baseDate = appConfig.date ? new Date(appConfig.date) : new Date();
+        const defaultExt = new Date(baseDate.getTime() + 12 * 24 * 60 * 60 * 1000); // 2nd Friday
+        deadlineInput.value = defaultExt.toISOString().split('T')[0];
+    }
+
+    // Render current extensions table/list
+    const container = document.getElementById("extensions-list-container");
+    if (!container) return;
+
+    const list = appConfig.extensions || [];
+    if (list.length === 0) {
+        container.innerHTML = `
+            <div style="padding: 1rem; text-align: center; color: var(--text-muted); background: var(--bg-card); border: 1px dashed var(--border); border-radius: 6px; font-size: 0.9rem;">
+                No per-user extensions currently granted for this episode.
+            </div>
+        `;
+        return;
+    }
+
+    let html = `
+        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+    `;
+    list.forEach((ext, idx) => {
+        const profile = PRE_POPULATED_PANELISTS[ext.email];
+        const displayName = profile ? `${profile.name} ${profile.surname}` : ext.email;
+        const d = new Date(ext.deadline);
+        const isExpired = new Date() > d;
+        const statusBadge = isExpired
+            ? `<span style="background: rgba(239, 68, 68, 0.15); color: var(--danger); padding: 0.2rem 0.6rem; border-radius: 4px; font-size: 0.8rem; font-weight: 600;"><i class="fa-solid fa-circle-xmark"></i> Expired</span>`
+            : `<span style="background: rgba(16, 185, 129, 0.15); color: var(--success); padding: 0.2rem 0.6rem; border-radius: 4px; font-size: 0.8rem; font-weight: 600;"><i class="fa-solid fa-circle-check"></i> Active</span>`;
+
+        html += `
+            <div style="display: flex; justify-content: space-between; align-items: center; background: var(--bg-card); border: 1px solid var(--border); padding: 0.75rem 1rem; border-radius: 6px; flex-wrap: wrap; gap: 0.75rem;">
+                <div>
+                    <div style="font-weight: 600; color: var(--text-main); font-size: 0.95rem;">${displayName}</div>
+                    <div style="font-size: 0.82rem; color: var(--text-muted);">${ext.email}</div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 1rem;">
+                    <div style="font-size: 0.85rem; color: var(--text-muted); text-align: right;">
+                        <div>Extended Deadline:</div>
+                        <strong style="color: var(--primary-text);">${formatExtensionDeadline(ext.deadline)}</strong>
+                    </div>
+                    ${statusBadge}
+                    <button type="button" class="btn btn-danger btn-sm" onclick="removeAdminExtension(${idx})" style="padding: 0.35rem 0.7rem; font-size: 0.8rem; background: var(--danger); border-color: var(--danger); color: #fff;">
+                        <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                </div>
+            </div>
+        `;
+    });
+    html += `</div>`;
+    container.innerHTML = html;
+}
+
+function grantAdminExtension() {
+    const select = document.getElementById("extension-panelist-select");
+    const deadlineInput = document.getElementById("extension-deadline-input");
+    if (!select || !deadlineInput) return;
+
+    const email = select.value.trim().toLowerCase();
+    const dateVal = deadlineInput.value;
+
+    if (!email) {
+        alert("Please select a panelist to grant an extension to.");
+        return;
+    }
+    if (!dateVal) {
+        alert("Please select a valid deadline date.");
+        return;
+    }
+
+    if (!appConfig.extensions) appConfig.extensions = [];
+
+    // Parse date and set to end of day: 23:59:59
+    const deadline = `${dateVal}T23:59:59.999Z`;
+
+    // Check if panelist already has an extension, update or add
+    const existingIndex = appConfig.extensions.findIndex(e => e.email.toLowerCase() === email);
+    if (existingIndex >= 0) {
+        appConfig.extensions[existingIndex].deadline = deadline;
+    } else {
+        appConfig.extensions.push({ email, deadline });
+    }
+
+    renderExtensionsAdmin();
+    showToast(`Extension granted to ${email} until ${formatExtensionDeadline(deadline)}. Remember to click "Save & Publish Survey" to commit changes!`, "success");
+}
+
+function removeAdminExtension(index) {
+    if (!appConfig.extensions || index < 0 || index >= appConfig.extensions.length) return;
+    const removed = appConfig.extensions.splice(index, 1);
+    renderExtensionsAdmin();
+    showToast(`Extension removed for ${removed[0]?.email}. Remember to click "Save & Publish Survey" to commit changes!`, "info");
 }
 
 // Load Mock Data helper
@@ -1311,6 +1643,12 @@ function handleSurveySubmit(event) {
     const targetDate = currentSurvey ? currentSurvey.date : appConfig.date;
     response.date = targetDate;
 
+    const activeSurveyObj = currentSurvey || surveysList.find(s => s.date === targetDate);
+    if (activeSurveyObj && activeSurveyObj.status !== 'live' && currentRole !== 'admin' && !isUserExtendedForSurvey(activeSurveyObj, currentUser)) {
+        alert("This survey is closed and your deadline has expired.");
+        return;
+    }
+
     if (!isEditing) {
         const exists = surveyResponses.some(r => r.email === currentUser && r.date === targetDate);
         if (exists) {
@@ -1351,6 +1689,11 @@ function isEditingAllowed(episodeDateStr) {
     // If the survey is currently marked active (live) by the administrator, editing/deleting is allowed
     const survey = surveysList.find(s => s.date === episodeDateStr);
     if (survey && survey.status === "live") {
+        return true;
+    }
+
+    // If user has an active extension for this survey, editing is allowed
+    if (survey && currentUser && isUserExtendedForSurvey(survey, currentUser)) {
         return true;
     }
     
@@ -1645,10 +1988,10 @@ function renderDashboard() {
     if (submittedContainer) submittedContainer.innerHTML = "";
     if (completedContainer) completedContainer.innerHTML = "";
 
-    // 1. Get all active (live) surveys
-    const liveSurveys = surveysList.filter(s => s.status === "live");
+    // 1. Get all active surveys (live surveys OR surveys where current user has an active extension)
+    const activeSurveys = surveysList.filter(s => s.status === "live" || isUserExtendedForSurvey(s, currentUser));
 
-    if (liveSurveys.length === 0) {
+    if (activeSurveys.length === 0) {
         if (container) {
             container.innerHTML = `
                 <div class="card" style="padding: 2rem; text-align: center; color: var(--text-muted);">
@@ -1657,9 +2000,19 @@ function renderDashboard() {
             `;
         }
     } else {
-        liveSurveys.forEach(survey => {
+        activeSurveys.forEach(survey => {
             const existingSubmission = surveyResponses.find(r => r.email === currentUser && r.date === survey.date);
             const draft = userDrafts[survey.date];
+            const userExt = getUserExtension(survey, currentUser);
+
+            let extBadge = "";
+            if (userExt && userExt.active) {
+                extBadge = `
+                    <div style="display:inline-flex; align-items:center; gap:0.4rem; background:rgba(245, 158, 11, 0.12); border:1px solid rgba(245, 158, 11, 0.35); color:#d97706; padding:0.35rem 0.75rem; border-radius:6px; font-size:0.85rem; font-weight:600; margin-bottom:1rem;">
+                        <i class="fa-solid fa-clock-rotate-left"></i> Extension Granted: Active until ${formatExtensionDeadline(userExt.deadline)}
+                    </div>
+                `;
+            }
             
             let actionHtml = "";
             if (existingSubmission) {
@@ -1689,7 +2042,8 @@ function renderDashboard() {
             if (container) {
                 container.innerHTML += `
                     <div class="card" style="border: 1px solid var(--primary); background: rgba(0, 82, 204, 0.03); margin-bottom: 0; padding: 2rem;">
-                        <h3 style="display: flex; align-items: center; gap: 0.75rem; font-size: 1.3rem; margin-bottom: 1rem; color: var(--text-main);"><i class="fa-solid fa-play" style="color: var(--primary); font-size: 1.4rem;"></i> Active Feedback Survey</h3>
+                        <h3 style="display: flex; align-items: center; gap: 0.75rem; font-size: 1.3rem; margin-bottom: 0.75rem; color: var(--text-main);"><i class="fa-solid fa-play" style="color: var(--primary); font-size: 1.4rem;"></i> Active Feedback Survey</h3>
+                        ${extBadge}
                         <p style="color: var(--text-muted); font-size: 1.05rem; margin-bottom: 1.5rem;">
                             Episode Date: <strong style="color: var(--primary-text); font-weight: 700;">${formatActiveEpisodeDate(survey.date)}</strong>
                         </p>
@@ -2485,10 +2839,16 @@ function checkDirectLinkRedirect() {
         const targetSurvey = surveysList.find(s => s.date === targetDate);
         if (targetSurvey) {
             directRedirectAttempted = true;
-            if (targetSurvey.status === 'live' || currentRole === 'admin') {
+            const hasExtension = isUserExtendedForSurvey(targetSurvey, currentUser);
+            if (targetSurvey.status === 'live' || currentRole === 'admin' || hasExtension) {
                 currentSurvey = targetSurvey;
                 restartSurvey();
                 switchView('survey');
+                
+                if (hasExtension && targetSurvey.status !== 'live') {
+                    const ext = getUserExtension(targetSurvey, currentUser);
+                    showToast(`Extension active: Access granted for this episode until ${formatExtensionDeadline(ext.deadline)}.`, "info");
+                }
                 
                 // Clean parameters from address bar
                 const newUrl = window.location.protocol + "//" + window.location.host + window.location.pathname;

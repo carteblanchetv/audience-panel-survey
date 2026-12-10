@@ -111,6 +111,32 @@
                 </div>
             </div>
 
+            <!-- PER-USER SURVEY EXTENSIONS -->
+            <div class="card" id="extensions-admin-card">
+                <div class="card-header">
+                    <h2 class="card-title"><i class="fa-solid fa-clock-rotate-left"></i> Per-User Survey Extensions</h2>
+                </div>
+                <p style="color: var(--text-muted); margin-bottom: 1rem;">Grant specific audience panelists an extended deadline to access and complete this episode survey beyond the normal closing window.</p>
+                <div style="display: flex; gap: 1rem; align-items: flex-end; flex-wrap: wrap; margin-bottom: 1.5rem; background: var(--bg-input); padding: 1.25rem; border-radius: 8px; border: 1px solid var(--border);">
+                    <div style="flex-grow: 1; min-width: 220px;">
+                        <label for="extension-panelist-select">Select Panelist</label>
+                        <select id="extension-panelist-select" class="form-control">
+                            <option value="">-- Choose Approved Panelist --</option>
+                        </select>
+                    </div>
+                    <div style="width: 220px;">
+                        <label for="extension-deadline-input">Extended Deadline Date</label>
+                        <input type="date" id="extension-deadline-input" class="form-control">
+                    </div>
+                    <button type="button" class="btn btn-primary" onclick="grantAdminExtension()" style="height: 42px;">
+                        <i class="fa-solid fa-calendar-plus"></i> Grant Extension
+                    </button>
+                </div>
+                <div id="extensions-list-container">
+                    <!-- Extension items rendered dynamically -->
+                </div>
+            </div>
+
             <!-- STORIES MANAGEMENT -->
             <div class="card">
                 <div class="card-header">
@@ -119,7 +145,7 @@
                         <i class="fa-solid fa-plus"></i> Add Story
                     </button>
                 </div>
-                <p style="color: var(--text-muted); margin-bottom: 1rem;">Add the list of stories for this episode. Upload an image for each story.</p>
+                <p style="color: var(--text-muted); margin-bottom: 1rem;">Add the list of stories for this episode and upload an image for each. Drag cards or use the arrow buttons to arrange them in the order they aired.</p>
                 <div id="stories-container" class="creator-list">
                     <!-- Stories inputs injected dynamically in app.js -->
                 </div>
