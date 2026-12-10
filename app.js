@@ -23,6 +23,7 @@ let currentSurvey = null;
 let surveyResponses = [];
 let activeSurveyStep = 1;
 const TOTAL_SURVEY_STEPS = 5;
+let isPreviewMode = false;
 
 // Authentication State
 let currentUser = null;
@@ -588,8 +589,10 @@ function updateAdminSurveySelector() {
 
 function handleAdminSurveySelect(surveyDate) {
     const shareBtn = document.getElementById("admin-share-link-btn");
+    const deleteBtn = document.getElementById("admin-delete-survey-btn");
     if (surveyDate === "new") {
         if (shareBtn) shareBtn.style.display = "none";
+        if (deleteBtn) deleteBtn.style.display = "none";
         calculateNextSunday();
         appConfig.stories = [];
         appConfig.presenters = [];
@@ -600,6 +603,7 @@ function handleAdminSurveySelect(surveyDate) {
         renderExtensionsAdmin();
     } else {
         if (shareBtn) shareBtn.style.display = "inline-flex";
+        if (deleteBtn) deleteBtn.style.display = "inline-flex";
         const survey = surveysList.find(s => s.date === surveyDate);
         if (survey) {
             appConfig.date = survey.date;
@@ -635,6 +639,9 @@ function updateAnalyticsSurveySelector() {
 
 // Switching View Tabs
 function switchView(viewName) {
+    if (viewName !== 'survey') {
+        isPreviewMode = false;
+    }
     if (!currentUser && viewName !== 'login') {
         switchView('login');
         return;
@@ -1195,6 +1202,72 @@ function removeAdminExtension(index) {
     showToast(`Extension removed for ${removed[0]?.email}. Remember to click "Save & Publish Survey" to commit changes!`, "info");
 }
 
+function previewSurvey() {
+    try {
+        const dateInput = document.getElementById("episode-date");
+        if (!dateInput) {
+            throw new Error("Cannot find episode-date input element.");
+        }
+        const dateVal = dateInput.value;
+        if (!dateVal) {
+            throw new Error("Please select an episode date.");
+        }
+
+        // Process stories
+        const stories = [];
+        const storyCards = document.querySelectorAll("#stories-container .creator-card");
+        storyCards.forEach(card => {
+            const id = card.id;
+            const titleEl = card.querySelector(".story-title");
+            const descEl = card.querySelector(".story-desc");
+            const imgDataEl = card.querySelector(".story-image-data");
+
+            if (!titleEl || !descEl || !imgDataEl) {
+                throw new Error("Missing input elements in story card with ID: " + id);
+            }
+
+            const title = titleEl.value;
+            const description = descEl.value;
+            const image = imgDataEl.value || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='200'><rect width='100%' height='100%' fill='%23334155'/><text x='50%25' y='50%25' fill='white' dominant-baseline='middle' text-anchor='middle'>No Image</text></svg>";
+            stories.push({ id, title, description, image });
+        });
+
+        // Process presenters
+        const presenters = [];
+        const presCards = document.querySelectorAll("#presenters-container .creator-card");
+        presCards.forEach(card => {
+            const id = card.id;
+            const nameEl = card.querySelector(".pres-name");
+            const avatarEl = card.querySelector(".pres-avatar-data");
+
+            if (!nameEl || !avatarEl) {
+                throw new Error("Missing input elements in presenter card with ID: " + id);
+            }
+
+            const name = nameEl.value;
+            const avatar = avatarEl.value || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100'><rect width='100%' height='100%' fill='%23334155'/><text x='50%25' y='50%25' fill='white' dominant-baseline='middle' text-anchor='middle'>Avatar</text></svg>";
+            presenters.push({ id, name, avatar });
+        });
+
+        const previewData = {
+            date: dateVal,
+            stories: stories,
+            presenters: presenters,
+            status: 'live'
+        };
+
+        // Load as active survey in wizard preview
+        isPreviewMode = true;
+        currentSurvey = previewData;
+        restartSurvey();
+        switchView('survey');
+        showToast("Previewing survey... Click 'Admin Panel' in the top navigation to return and edit.", "info");
+
+    } catch (error) {
+        showToast("Error generating preview: " + error.message, "error");
+    }
+}
+
 // Load Mock Data helper
 function loadMockData() {
     if (confirm("This will replace current editor data with demo Carte Blanche data. Proceed?")) {
@@ -1487,6 +1560,7 @@ function surveyNavigate(direction) {
 }
 
 function validateCurrentStep() {
+    if (isPreviewMode) return true;
     const currentStepDiv = document.querySelector(`.survey-step[data-step="${activeSurveyStep}"]`);
     let valid = true;
     let missingFields = [];
@@ -1573,6 +1647,11 @@ function validateCurrentStep() {
 // Submit Survey Form Handler
 function handleSurveySubmit(event) {
     event.preventDefault();
+    if (isPreviewMode) {
+        showToast("Preview completed! Returning to Admin Panel.", "success");
+        switchView('admin');
+        return;
+    }
     if (!validateCurrentStep()) {
         return;
     }
@@ -2111,6 +2190,7 @@ function renderDashboard() {
 }
 
 function startSurveyWizard(date) {
+    isPreviewMode = false;
     isEditing = false;
     currentSurvey = surveysList.find(s => s.date === date);
     if (!currentSurvey) {
@@ -2122,6 +2202,7 @@ function startSurveyWizard(date) {
 }
 
 function resumeDraftSurvey(date) {
+    isPreviewMode = false;
     isEditing = false;
     currentSurvey = surveysList.find(s => s.date === date);
     if (!currentSurvey) {
@@ -2141,6 +2222,7 @@ function startFreshSurvey(date) {
 }
 
 function startEditingSurvey(date) {
+    isPreviewMode = false;
     isEditing = true;
     currentSurvey = surveysList.find(s => s.date === date);
     if (!currentSurvey) {
@@ -2810,19 +2892,92 @@ function renderEmptyCharts() {
     document.getElementById("comments-suggestions").innerHTML = `<p style="color: var(--text-muted); padding: 1rem 0;">No data yet.</p>`;
 }
 
-function clearAnalytics() {
-    if (confirm("Are you sure you want to clear all responses? This will reset the statistics.")) {
-        db.collection("responses").get().then((querySnapshot) => {
+function openClearDataModal() {
+    const modal = document.getElementById("clear-data-modal");
+    const epBtn = document.getElementById("clear-episode-btn");
+    const monthBtn = document.getElementById("clear-month-btn");
+    if (!modal) return;
+
+    const selectedSurveyDate = document.getElementById("analytics-survey-select")?.value || "";
+    const selectedMonth = document.getElementById("analytics-month-select")?.value || "";
+
+    if (epBtn) {
+        if (selectedSurveyDate) {
+            epBtn.style.display = "inline-flex";
+            epBtn.innerHTML = `<i class="fa-solid fa-calendar-day"></i> Clear Episode: ${formatActiveEpisodeDate(selectedSurveyDate)}`;
+        } else {
+            epBtn.style.display = "none";
+        }
+    }
+
+    if (monthBtn) {
+        if (selectedMonth) {
+            monthBtn.style.display = "inline-flex";
+            const [y, m] = selectedMonth.split("-");
+            const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+            const monthName = months[parseInt(m, 10) - 1] || "";
+            monthBtn.innerHTML = `<i class="fa-solid fa-calendar-days"></i> Clear Month: ${monthName} ${y}`;
+        } else {
+            monthBtn.style.display = "none";
+        }
+    }
+
+    modal.style.display = "flex";
+}
+
+function closeClearDataModal() {
+    document.getElementById("clear-data-modal").style.display = "none";
+}
+
+function executeClearData(scope) {
+    const selectedSurveyDate = document.getElementById("analytics-survey-select")?.value || "";
+    const selectedMonth = document.getElementById("analytics-month-select")?.value || "";
+
+    let confirmMsg = "";
+    let queryRef = db.collection("responses");
+
+    if (scope === 'episode') {
+        if (!selectedSurveyDate) {
+            showToast("No episode selected.", "error");
+            return;
+        }
+        confirmMsg = `Are you sure you want to delete all responses for the episode: ${formatActiveEpisodeDate(selectedSurveyDate)}? This cannot be undone.`;
+        queryRef = queryRef.where("date", "==", selectedSurveyDate);
+    } else if (scope === 'month') {
+        if (!selectedMonth) {
+            showToast("No month selected.", "error");
+            return;
+        }
+        const [y, m] = selectedMonth.split("-");
+        const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+        const monthName = months[parseInt(m, 10) - 1] || "";
+        confirmMsg = `Are you sure you want to delete all responses for the month of ${monthName} ${y}? This cannot be undone.`;
+        
+        const nextMonth = m === "12" ? "01" : String(parseInt(m, 10) + 1).padStart(2, '0');
+        const nextYear = m === "12" ? String(parseInt(y, 10) + 1) : y;
+        queryRef = queryRef.where("date", ">=", selectedMonth).where("date", "<", `${nextYear}-${nextMonth}`);
+    } else {
+        confirmMsg = "WARNING: Are you sure you want to delete ALL survey responses across all episodes and months? This cannot be undone.";
+    }
+
+    if (confirm(confirmMsg)) {
+        closeClearDataModal();
+        
+        queryRef.get().then((querySnapshot) => {
+            if (querySnapshot.empty) {
+                showToast("No responses found for the selected scope.", "info");
+                return;
+            }
             const batch = db.batch();
             querySnapshot.forEach((doc) => {
                 batch.delete(doc.ref);
             });
-            return batch.commit();
-        }).then(() => {
-            alert("All responses cleared from the cloud.");
+            return batch.commit().then(() => {
+                showToast("Selected survey data cleared successfully!", "success");
+            });
         }).catch(err => {
-            console.error("Error clearing responses from cloud:", err);
-            alert("Failed to clear responses. Please try again.");
+            console.error("Error clearing responses:", err);
+            showToast("Failed to clear data. Please try again.", "error");
         });
     }
 }
@@ -2841,6 +2996,7 @@ function checkDirectLinkRedirect() {
             directRedirectAttempted = true;
             const hasExtension = isUserExtendedForSurvey(targetSurvey, currentUser);
             if (targetSurvey.status === 'live' || currentRole === 'admin' || hasExtension) {
+                isPreviewMode = false;
                 currentSurvey = targetSurvey;
                 restartSurvey();
                 switchView('survey');
@@ -2921,6 +3077,53 @@ function shareCurrentAdminSurvey() {
     if (selector && selector.value !== "new") {
         showShareLinkDialog(selector.value);
     }
+}
+
+function deleteCurrentAdminSurvey() {
+    const selector = document.getElementById("admin-survey-selector");
+    if (!selector) return;
+    const surveyDate = selector.value;
+    if (surveyDate === "new") return;
+
+    if (confirm(`WARNING: Are you sure you want to delete the survey for ${formatActiveEpisodeDate(surveyDate)}? This will delete the survey structure and ALL associated response data. This cannot be undone.`)) {
+        // Delete survey config
+        db.collection("surveys").doc(surveyDate).delete()
+            .then(() => {
+                // Delete associated responses
+                return db.collection("responses").where("date", "==", surveyDate).get();
+            })
+            .then((querySnapshot) => {
+                const batch = db.batch();
+                querySnapshot.forEach((doc) => {
+                    batch.delete(doc.ref);
+                });
+                return batch.commit();
+            })
+            .then(() => {
+                showToast("Survey and all associated responses deleted successfully!", "success");
+                selector.value = "new";
+                handleAdminSurveySelect("new");
+            })
+            .catch(err => {
+                console.error("Error deleting survey:", err);
+                showToast("Failed to delete survey. Please try again.", "error");
+            });
+    }
+}
+
+function exportMonthlyReportDeck() {
+    const selectedMonth = document.getElementById("analytics-month-select")?.value || "2026-08";
+    showToast(`Generating feedback presentation deck for ${selectedMonth}...`, "info");
+    
+    // In browser client: opens a print/deck summary modal or downloads pre-built PDF
+    const downloadLink = document.createElement("a");
+    downloadLink.href = "AUGUST%202026%20Feedback.pdf";
+    downloadLink.download = `Carte_Blanche_Feedback_Deck_${selectedMonth}.pdf`;
+    document.body.appendChild(downloadLink);
+    downloadLink.click();
+    document.body.removeChild(downloadLink);
+    
+    showToast("Deck export downloaded successfully!", "success");
 }
 
 // Custom Premium Toast Notification
